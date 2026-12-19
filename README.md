@@ -1,6 +1,6 @@
 # Spark Chat
 
-A clean, private Android chat app for AI models you run yourself. Give it your
+A clean, private mobile chat app for AI models you run yourself. Give it your
 server's address and start chatting. It works with [vLLM](https://docs.vllm.ai)
 and is built for any server that offers the OpenAI Chat Completions API, such
 as Ollama.
@@ -11,8 +11,9 @@ as Ollama.
   <img src="docs/photo-dark.png" width="30%" alt="A photo of a chart being summarized, in dark mode">
 </p>
 
-> **Early development.** Tested on an Android emulator with two vLLM servers.
-> Ollama and other servers are untested. The name is a working title.
+> **Early development.** Works on Android with two vLLM servers. The iPhone
+> version is written but untested, and so are Ollama and other servers. The
+> name is a working title.
 
 ## Features
 
@@ -96,6 +97,17 @@ publishing.
 
 To run it on a connected phone or emulator, use `flutter run`.
 
+### iPhone
+
+You need a Mac with Xcode, Flutter and an Apple ID. A free one works, but the
+app stops opening after 7 days and must be installed again.
+
+1. Run `flutter pub get`, then `open ios/Runner.xcworkspace`.
+2. In Xcode, select **Runner → Signing & Capabilities** and choose your team.
+   If the bundle identifier is taken, change it to your own.
+3. Connect the iPhone, turn on **Settings → Privacy & Security → Developer
+   Mode**, and run `flutter run --release`.
+
 ## Development
 
 ```sh
@@ -111,9 +123,6 @@ dart test
 | `lib/src/net` | The guard that blocks other hosts |
 | `lib/src/tools` | Tools that run on the phone |
 | `lib/src/ui` | Screens and theme |
-
-An `ios` folder exists, but iOS is untested and attachments need native code
-that is written only for Android.
 
 ## License
 

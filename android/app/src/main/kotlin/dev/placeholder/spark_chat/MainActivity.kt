@@ -8,17 +8,14 @@ import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.util.Xml
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.zip.ZipFile
 import kotlin.math.max
 import kotlin.math.roundToInt
-import org.xmlpull.v1.XmlPullParser
 
 /** Turns picked files into what a model accepts, using only what Android has built in. */
 class MainActivity : FlutterActivity() {
@@ -34,7 +31,6 @@ class MainActivity : FlutterActivity() {
                         val value: Any = when (call.method) {
                             "image" -> readImage(file)
                             "pdf" -> readPdf(file, call.argument<Int>("maxPages")!!)
-                            "docx" -> readDocx(file)
                             else -> throw IllegalArgumentException(call.method)
                         }
                         Result.success(value)
@@ -104,33 +100,6 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-    private fun readDocx(file: File): String = ZipFile(file).use { zip ->
-        val entry = zip.getEntry("word/document.xml")
-            ?: throw IllegalArgumentException("Not a Word document")
-        val text = StringBuilder()
-        zip.getInputStream(entry).use { stream ->
-            // Reports names without their "w:" prefix.
-            val xml = Xml.newPullParser()
-            xml.setInput(stream, null)
-            var inText = false
-            while (xml.next() != XmlPullParser.END_DOCUMENT && text.length < MAX_TEXT) {
-                when (xml.eventType) {
-                    XmlPullParser.START_TAG -> when (xml.name) {
-                        "t" -> inText = true
-                        "tab" -> text.append('\t')
-                        "br" -> text.append('\n')
-                    }
-                    XmlPullParser.TEXT -> if (inText) text.append(xml.text)
-                    XmlPullParser.END_TAG -> when (xml.name) {
-                        "t" -> inText = false
-                        "p" -> text.append('\n')
-                    }
-                }
-            }
-        }
-        text.toString()
-    }
-
     private fun scaleFor(width: Int, height: Int) = LONGEST_SIDE / max(width, height)
 
     private fun jpeg(source: Bitmap): ByteArray {
@@ -149,6 +118,5 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val LONGEST_SIDE = 1536f
-        const val MAX_TEXT = 1_000_000
     }
 }

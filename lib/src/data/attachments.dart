@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 
+import 'docx.dart';
 import 'models.dart';
 
 /// A file that can't be attached, with a message for the user.
@@ -62,9 +64,8 @@ Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
     }
     final String text;
     if (type == '.docx') {
-      text = (await _channel.invokeMethod<String>('docx', {
-        'path': file.path,
-      }))!;
+      final path = file.path;
+      text = await Isolate.run(() => readDocx(File(path).readAsBytesSync()));
     } else {
       if (await source.length() > 4 * 1024 * 1024) {
         throw AttachmentException('${file.name} is too large.');
@@ -101,10 +102,11 @@ String decodeText(List<int> bytes) {
 
 /// The pickers leave a copy in the app's cache.
 Future<void> _deleteCopy(File file) async {
-  if (!file.path.contains('/cache/')) return;
+  final copies = Platform.isIOS ? '/tmp/' : '/cache/';
+  if (!file.path.contains(copies)) return;
   try {
     await file.delete();
   } on FileSystemException {
-    // Android clears the cache itself when it needs to.
+    // The phone clears these itself when it needs to.
   }
 }

@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:spark_chat/main.dart' as app;
+import 'package:spark_chat/src/data/attachments.dart';
+import 'package:spark_chat/src/ui/app.dart';
+
+/// Runs the real app on a phone or simulator against a stand-in model server.
+/// It removes the app's saved data when it ends.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  group('attachments', () {
+    test('shrinks a photo and puts it on white', () async {
+      final file = await _write('photo.png', await _png(2000, 1000));
+      final photo = await readAttachment(file, isPhoto: true);
+      final image = await _decode(photo.images.single);
+      expect((image.width, image.height), (1536, 768));
+      expect(await _isRed(image, 0.25, 0.5), isTrue);
+      expect(await _isWhite(image, 0.75, 0.5), isTrue);
+      expect(File(file.path).existsSync(), isFalse, reason: 'copy is deleted');
+    });
+
+    test('does not enlarge a small photo', () async {
+      final file = await _write('small.png', await _png(100, 50));
+      final photo = await readAttachment(file, isPhoto: true);
+      final image = await _decode(photo.images.single);
+      expect((image.width, image.height), (100, 50));
+    });
+
+    test('turns PDF pages into images the right way up', () async {
+      final pdf = await readAttachment(await _write('two.pdf', _pdf()));
+      expect(pdf.pageCount, 2);
+      final upright = await _decode(pdf.images[0]);
+      expect((upright.width, upright.height), (768, 1536));
+      expect(await _isRed(upright, 0.5, 0.25), isTrue);
+      expect(await _isWhite(upright, 0.5, 0.75), isTrue);
+      final sideways = await _decode(pdf.images[1]);
+      expect((sideways.width, sideways.height), (1536, 768));
+      expect(await _isRed(sideways, 0.75, 0.5), isTrue);
+      expect(await _isWhite(sideways, 0.25, 0.5), isTrue);
+    });
+
+    test('explains a damaged file', () async {
+      for (final name in ['bad.pdf', 'bad.png', 'bad.docx']) {
+        final file = await _write(name, utf8.encode('not really'));
+        await expectLater(
+          readAttachment(file),
+          throwsA(isA<AttachmentException>()),
+          reason: name,
+        );
+      }
+    });
+  });
+
+  testWidgets('connects, chats and switches chats', (tester) async {
+    final requests = <Map<String, Object?>>[];
+    final server = await _startServer(requests);
+    addTearDown(() => server.close(force: true));
+
+    await app.main();
+    await _waitFor(tester, find.text('Connect your model'));
+    await tester.enterText(
+      find.byType(EditableText).first,
+      'http://127.0.0.1:${server.port}',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Connect'));
+    await _waitFor(tester, find.text('What are you working on?'));
+
+    Future<void> send(String text) async {
+      await tester.enterText(find.byType(EditableText).first, text);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await _waitFor(
+        tester,
+        find.textContaining('You said: $text', findRichText: true),
+      );
+    }
+
+    await send('first question');
+    await _hold(tester);
+
+    final state = tester.widget<ChatApp>(find.byType(ChatApp)).state;
+    state.newChat();
+    await _waitFor(tester, find.text('What are you working on?'));
+    final photo = await readAttachment(
+      await _write('photo.png', await _png(800, 400)),
+      isPhoto: true,
+    );
+    await state.send('second question', attachments: [photo]);
+    await _waitFor(
+      tester,
+      find.textContaining('You said: second question', findRichText: true),
+    );
+    expect(jsonEncode(requests.last), contains('data:image/jpeg;base64,'));
+    await _hold(tester);
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await _waitFor(tester, find.text('Settings'));
+    await _hold(tester);
+    await tester.tap(find.text('first question').last);
+    await _waitFor(
+      tester,
+      find.textContaining('You said: first question', findRichText: true),
+    );
+    expect(tester.takeException(), isNull);
+    await _hold(tester);
+  });
+}
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  final end = DateTime.now().add(const Duration(seconds: 30));
+  while (finder.evaluate().isEmpty) {
+    if (DateTime.now().isAfter(end)) fail('Not shown: $finder');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  // Let page and keyboard animations finish.
+  await _hold(tester, const Duration(seconds: 1));
+}
+
+/// Keeps the screen still, also long enough for a screenshot.
+Future<void> _hold(
+  WidgetTester tester, [
+  Duration time = const Duration(seconds: 4),
+]) async {
+  final end = DateTime.now().add(time);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<HttpServer> _startServer(List<Map<String, Object?>> requests) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((request) async {
+    final body = await utf8.decodeStream(request);
+    final response = request.response;
+    if (request.uri.path == '/v1/models') {
+      response.headers.contentType = ContentType.json;
+      response.write(
+        jsonEncode({
+          'data': [
+            {'id': 'test', 'root': 'Test/Model-7B', 'max_model_len': 32768},
+          ],
+        }),
+      );
+    } else if (request.uri.path == '/v1/chat/completions') {
+      final json = jsonDecode(body) as Map<String, Object?>;
+      requests.add(json);
+      final last = (json['messages']! as List).last as Map;
+      final content = last['content'];
+      final text = content is String
+          ? content
+          : (content as List).firstWhere((p) => p['type'] == 'text')['text'];
+      response.headers.set('content-type', 'text/event-stream');
+      for (final delta in [
+        {'reasoning_content': 'Thinking it over.'},
+        {'content': 'You said: '},
+        {'content': '$text'},
+      ]) {
+        response.write(
+          'data: ${jsonEncode({
+            'choices': [
+              {'delta': delta},
+            ],
+          })}\n\n',
+        );
+      }
+      response.write(
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'
+        'data: [DONE]\n\n',
+      );
+    } else {
+      response.statusCode = 404;
+    }
+    await response.close();
+  });
+  return server;
+}
+
+Future<XFile> _write(String name, List<int> bytes) async {
+  final folder = await Directory.systemTemp.createTemp('test');
+  final file = File('${folder.path}/$name');
+  await file.writeAsBytes(bytes);
+  return XFile(file.path);
+}
+
+/// Red on the left and transparent on the right.
+Future<List<int>> _png(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder).drawRect(
+    ui.Rect.fromLTWH(0, 0, width / 2, height.toDouble()),
+    ui.Paint()..color = const ui.Color(0xFFFF0000),
+  );
+  final image = await recorder.endRecording().toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
+}
+
+/// Two tall pages that are red in the top half. The second is turned sideways.
+List<int> _pdf() {
+  const drawing = '1 0 0 rg 0 200 200 200 re f';
+  final objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    for (final rotation in [0, 90])
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 400] '
+          '/Rotate $rotation /Resources << >> /Contents 5 0 R >>',
+    '<< /Length ${drawing.length} >>\nstream\n$drawing\nendstream',
+  ];
+  final out = StringBuffer('%PDF-1.4\n');
+  final offsets = <int>[];
+  for (final (i, object) in objects.indexed) {
+    offsets.add(out.length);
+    out.write('${i + 1} 0 obj\n$object\nendobj\n');
+  }
+  final start = out.length;
+  out.write('xref\n0 ${objects.length + 1}\n0000000000 65535 f \n');
+  for (final offset in offsets) {
+    out.write('${'$offset'.padLeft(10, '0')} 00000 n \n');
+  }
+  out.write(
+    'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+    'startxref\n$start\n%%EOF\n',
+  );
+  return ascii.encode(out.toString());
+}
+
+Future<ui.Image> _decode(List<int> bytes) async {
+  expect(bytes.take(2), [0xFF, 0xD8], reason: 'is a JPEG');
+  final codec = await ui.instantiateImageCodec(Uint8List.fromList(bytes));
+  return (await codec.getNextFrame()).image;
+}
+
+Future<List<int>> _pixel(ui.Image image, double x, double y) async {
+  final data = (await image.toByteData())!;
+  final at =
+      ((y * image.height).floor() * image.width + (x * image.width).floor()) *
+      4;
+  return [for (var i = 0; i < 3; i++) data.getUint8(at + i)];
+}
+
+Future<bool> _isRed(ui.Image image, double x, double y) async {
+  final [r, g, b] = await _pixel(image, x, y);
+  return r > 200 && g < 70 && b < 70;
+}
+
+Future<bool> _isWhite(ui.Image image, double x, double y) async =>
+    (await _pixel(image, x, y)).every((value) => value > 240);
