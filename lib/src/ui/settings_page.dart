@@ -72,7 +72,7 @@ class SettingsPage extends StatelessWidget {
                   spacing: 8,
                   children: [
                     for (final (mode, label, icon) in const [
-                      (ThemeMode.system, 'Device', Icons.phone_android_rounded),
+                      (ThemeMode.system, 'Device', Icons.devices_rounded),
                       (ThemeMode.light, 'Light', Icons.light_mode_outlined),
                       (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
                     ])
@@ -98,7 +98,7 @@ class SettingsPage extends StatelessWidget {
                 subtitle: Text(
                   state.toolsEnabled && state.toolsUnsupported
                       ? "The current model's server has tool calling turned off."
-                      : 'Calculator, date and time. They run on this phone.',
+                      : 'Calculator, date and time. They run on this device.',
                 ),
                 value: state.toolsEnabled,
                 onChanged: state.setToolsEnabled,
@@ -120,7 +120,7 @@ class SettingsPage extends StatelessWidget {
                 title: const Text('Privacy'),
                 subtitle: Text(
                   'No analytics. Chats, files and usage are saved only on this '
-                  'phone and deleted after ${AppDatabase.retention.inDays} days '
+                  'device and deleted after ${AppDatabase.retention.inDays} days '
                   'without activity.',
                 ),
               ),

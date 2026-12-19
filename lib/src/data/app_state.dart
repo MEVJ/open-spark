@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +24,10 @@ class AppState extends ChangeNotifier {
   }
 
   final AppDatabase _db;
-  final _secure = const FlutterSecureStorage();
+  final _secure = const FlutterSecureStorage(
+    // The other keychain needs a paid Apple developer account.
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
 
   List<ProviderConfig> providers = [];
   List<Preset> presets = [];
@@ -93,8 +97,12 @@ class AppState extends ChangeNotifier {
     await _db.deleteExpired();
     chats = await _db.chats();
     for (final p in providers) {
-      final key = await _secure.read(key: 'key_${p.id}');
-      if (key != null) _keys[p.id] = key;
+      try {
+        final key = await _secure.read(key: 'key_${p.id}');
+        if (key != null) _keys[p.id] = key;
+      } on PlatformException {
+        // Without its key the server shows an error, and it can be re-entered.
+      }
     }
     _allowHosts();
     unawaited(refreshModels());
@@ -162,17 +170,23 @@ class AppState extends ChangeNotifier {
       name: name.trim().isEmpty ? uri.authority : name.trim(),
       url: uri.toString(),
     );
+    final key = apiKey.trim();
+    try {
+      if (key.isNotEmpty) {
+        await _secure.write(key: 'key_${provider.id}', value: key);
+      } else if (_keys.containsKey(provider.id)) {
+        await _secure.delete(key: 'key_${provider.id}');
+      }
+    } on PlatformException {
+      // Happens on Linux desktops without a keyring.
+      throw const ApiException(
+        "The API key couldn't be saved. Check that your system's password "
+        'storage is on and unlocked.',
+      );
+    }
+    key.isEmpty ? _keys.remove(provider.id) : _keys[provider.id] = key;
     final index = providers.indexWhere((p) => p.id == provider.id);
     index < 0 ? providers.add(provider) : providers[index] = provider;
-
-    final key = apiKey.trim();
-    if (key.isEmpty) {
-      _keys.remove(provider.id);
-      await _secure.delete(key: 'key_${provider.id}');
-    } else {
-      _keys[provider.id] = key;
-      await _secure.write(key: 'key_${provider.id}', value: key);
-    }
     await _saveProviders();
     _allowHosts();
     _setModels(provider, found);
@@ -186,8 +200,13 @@ class AppState extends ChangeNotifier {
     modelErrors.remove(provider.id);
     _cards.removeWhere((key, _) => key.startsWith('${provider.id}|'));
     await _saveCards();
-    _keys.remove(provider.id);
-    await _secure.delete(key: 'key_${provider.id}');
+    if (_keys.remove(provider.id) != null) {
+      try {
+        await _secure.delete(key: 'key_${provider.id}');
+      } on PlatformException {
+        // The server still has to go, even if the password storage is locked.
+      }
+    }
     await _saveProviders();
     _allowHosts();
     if (_selection.providerId == provider.id) _selection = const Selection();

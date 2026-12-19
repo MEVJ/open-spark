@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/model_card.dart';
 import '../data/attachments.dart';
 import '../data/models.dart';
+import '../platform.dart';
 import 'app.dart';
 import 'attachment_view.dart';
 import 'history_drawer.dart';
@@ -96,11 +97,12 @@ class _ChatPageState extends State<ChatPage> {
           child: Row(
             spacing: 10,
             children: [
-              option(
-                'Camera',
-                Icons.photo_camera_outlined,
-                () => _attach(takePhoto, isPhoto: true),
-              ),
+              if (!isDesktop)
+                option(
+                  'Camera',
+                  Icons.photo_camera_outlined,
+                  () => _attach(takePhoto, isPhoto: true),
+                ),
               option(
                 'Photos',
                 Icons.photo_outlined,
@@ -165,8 +167,8 @@ class _ChatPageState extends State<ChatPage> {
     // Opening another chat abandons the edit.
     if (!messages.contains(_editing)) _editing = null;
 
-    return Scaffold(
-      drawer: const HistoryDrawer(),
+    final page = Scaffold(
+      drawer: isDesktop ? null : const HistoryDrawer(),
       appBar: AppBar(
         title: Text(chat?.title ?? '', overflow: TextOverflow.ellipsis),
         actions: [
@@ -262,6 +264,16 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
         ),
+      ),
+    );
+    if (!isDesktop) return page;
+    return Material(
+      child: Row(
+        children: [
+          const HistoryDrawer(),
+          const VerticalDivider(width: 1),
+          Expanded(child: page),
+        ],
       ),
     );
   }

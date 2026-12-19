@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 
+import '../platform.dart';
+import 'desktop_files.dart';
 import 'docx.dart';
 import 'models.dart';
 
@@ -38,18 +40,31 @@ Future<List<XFile>> takePhoto() async => [
 
 Future<List<XFile>> pickDocuments() => openFiles();
 
-/// Prepares a picked file on the phone. PDF pages become images, because model
+/// Prepares a picked file on the device. PDF pages become images, because model
 /// servers don't accept PDF files; that also covers scanned documents.
 Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
   final source = File(file.path);
   try {
     final type = p.extension(file.name).toLowerCase();
     if (isPhoto || _imageTypes.contains(type)) {
-      final bytes = await _channel.invokeMethod<Uint8List>('image', {
-        'path': file.path,
-      });
-      // The photo picker only gives a number as the name.
-      return Attachment(name: isPhoto ? 'Photo' : file.name, images: [bytes!]);
+      final bytes = isDesktop
+          ? await _desktopImage(file.path)
+          : (await _channel.invokeMethod<Uint8List>('image', {
+              'path': file.path,
+            }))!;
+      // Phone photo pickers only give a number as the name.
+      return Attachment(
+        name: isPhoto && !isDesktop ? 'Photo' : file.name,
+        images: [bytes],
+      );
+    }
+    if (type == '.pdf' && Platform.isLinux) {
+      final pdf = await linuxPdfPages(file.path, maxPages: _maxPages);
+      return Attachment(
+        name: file.name,
+        images: pdf.pages,
+        pageCount: pdf.count,
+      );
     }
     if (type == '.pdf') {
       final pdf = (await _channel.invokeMapMethod<String, Object?>('pdf', {
@@ -76,6 +91,14 @@ Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
       throw AttachmentException('${file.name} has no text.');
     }
     return Attachment.text(file.name, text);
+  } on PdfException catch (e) {
+    throw AttachmentException(
+      e.isMissingReader
+          ? 'Install the poppler-utils package to read PDF files.'
+          : e.isLocked
+          ? '${file.name} is protected by a password.'
+          : "${file.name} couldn't be read.",
+    );
   } on PlatformException catch (e) {
     throw AttachmentException(
       e.code == 'locked'
@@ -100,8 +123,18 @@ String decodeText(List<int> bytes) {
   return text;
 }
 
-/// The pickers leave a copy in the app's cache.
+Future<Uint8List> _desktopImage(String path) async {
+  try {
+    return await imageToJpeg(path);
+  } on Exception {
+    throw PlatformException(code: 'unreadable');
+  }
+}
+
+/// Phone pickers leave a copy in the app's cache. On a computer the file is the
+/// user's original, so it must never be deleted.
 Future<void> _deleteCopy(File file) async {
+  if (!Platform.isAndroid && !Platform.isIOS) return;
   final copies = Platform.isIOS ? '/tmp/' : '/cache/';
   if (!file.path.contains(copies)) return;
   try {

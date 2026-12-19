@@ -3,16 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spark_chat/main.dart' as app;
 import 'package:spark_chat/src/data/attachments.dart';
+import 'package:spark_chat/src/platform.dart';
 import 'package:spark_chat/src/ui/app.dart';
 
-/// Runs the real app on a phone or simulator against a stand-in model server.
-/// It removes the app's saved data when it ends.
+/// Runs the real app against a stand-in model server. It needs an app without
+/// saved servers. On phones it removes the app and its data when it ends.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -24,7 +26,11 @@ void main() {
       expect((image.width, image.height), (1536, 768));
       expect(await _isRed(image, 0.25, 0.5), isTrue);
       expect(await _isWhite(image, 0.75, 0.5), isTrue);
-      expect(File(file.path).existsSync(), isFalse, reason: 'copy is deleted');
+      expect(
+        File(file.path).existsSync(),
+        isDesktop,
+        reason: 'phones delete their copy, computers keep the original',
+      );
     });
 
     test('does not enlarge a small photo', () async {
@@ -70,12 +76,18 @@ void main() {
       find.byType(EditableText).first,
       'http://127.0.0.1:${server.port}',
     );
-    await tester.pump();
+    await tester.enterText(find.byType(EditableText).at(1), 'test-key');
+    // The phone keyboard may cover the button.
+    await tester.ensureVisible(find.text('Connect'));
+    await _hold(tester, const Duration(seconds: 1));
+    await _screenshot(tester, 'start');
     await tester.tap(find.text('Connect'));
     await _waitFor(tester, find.text('What are you working on?'));
+    await _screenshot(tester, 'welcome');
 
     Future<void> send(String text) async {
-      await tester.enterText(find.byType(EditableText).first, text);
+      // On computers the menu's search box comes first.
+      await tester.enterText(find.byType(EditableText).last, text);
       await tester.pump();
       await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await _waitFor(
@@ -101,8 +113,11 @@ void main() {
     );
     expect(jsonEncode(requests.last), contains('data:image/jpeg;base64,'));
     await _hold(tester);
+    await _screenshot(tester, 'photo');
 
-    await tester.tap(find.byIcon(Icons.menu));
+    if (!isDesktop) {
+      await tester.tap(find.byIcon(Icons.menu));
+    }
     await _waitFor(tester, find.text('Settings'));
     await _hold(tester);
     await tester.tap(find.text('first question').last);
@@ -110,9 +125,29 @@ void main() {
       tester,
       find.textContaining('You said: first question', findRichText: true),
     );
+    expect(find.text('Settings'), isDesktop ? findsOneWidget : findsNothing);
     expect(tester.takeException(), isNull);
     await _hold(tester);
+    await _screenshot(tester, 'chat');
+    state.setThemeMode(ThemeMode.dark);
+    await _hold(tester, const Duration(seconds: 1));
+    await _screenshot(tester, 'chat-dark');
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
+    await _waitFor(tester, find.text('Add server'));
+    await _screenshot(tester, 'models');
   });
+}
+
+/// Saves what the app draws. Phones are photographed from outside instead.
+Future<void> _screenshot(WidgetTester tester, String name) async {
+  if (!isDesktop) return;
+  final view = tester.binding.renderViews.single;
+  final layer = view.debugLayer! as OffsetLayer;
+  final image = await layer.toImage(view.paintBounds);
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  final file = File('${Directory.systemTemp.path}/spark_chat_shots/$name.png');
+  await file.create(recursive: true);
+  await file.writeAsBytes(png!.buffer.asUint8List());
 }
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
@@ -141,7 +176,9 @@ Future<HttpServer> _startServer(List<Map<String, Object?>> requests) async {
   server.listen((request) async {
     final body = await utf8.decodeStream(request);
     final response = request.response;
-    if (request.uri.path == '/v1/models') {
+    if (request.headers.value('authorization') != 'Bearer test-key') {
+      response.statusCode = 401;
+    } else if (request.uri.path == '/v1/models') {
       response.headers.contentType = ContentType.json;
       response.write(
         jsonEncode({
