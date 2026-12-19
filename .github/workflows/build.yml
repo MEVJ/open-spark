@@ -22,7 +22,7 @@ jobs:
           channel: stable
           flutter-version: 3.50.3
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: dart analyze
       - run: dart test
       - run: flutter build apk --release --target-platform android-arm64
@@ -30,3 +30,67 @@ jobs:
         with:
           name: apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - run: flutter pub get
+      - name: Start a simulator
+        run: |
+          id=$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
+          echo "SIM=$id" >> "$GITHUB_ENV"
+          mkdir -p screenshots
+      - name: Open the app in light and dark mode
+        timeout-minutes: 20
+        run: |
+          flutter build ios --simulator --debug
+          app=dev.placeholder.sparkChat
+          xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
+          for look in light dark; do
+            xcrun simctl ui "$SIM" appearance $look
+            xcrun simctl launch --terminate-running-process "$SIM" $app
+            for i in 1 2 3; do xcrun simctl io "$SIM" screenshot "screenshots/open-$look-$i.png"; done
+            sleep 20
+            xcrun simctl io "$SIM" screenshot "screenshots/open-$look-ready.png"
+          done
+          xcrun simctl terminate "$SIM" $app
+          xcrun simctl ui "$SIM" appearance light
+          sleep 3
+          xcrun simctl io "$SIM" screenshot screenshots/home.png
+          echo "Left out of backups:"
+          xattr "$(xcrun simctl get_app_container "$SIM" $app data)/Documents"
+          xcrun simctl uninstall "$SIM" $app
+      # Starts the tests directly, because "flutter test" can't attach here.
+      - name: Test the app
+        timeout-minutes: 20
+        run: |
+          flutter build ios --simulator --debug --target integration_test/app_test.dart
+          xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
+          xcrun simctl spawn "$SIM" log stream --style compact --predicate 'process == "Runner"' > log.txt 2>&1 &
+          sleep 5
+          xcrun simctl launch --console-pty "$SIM" dev.placeholder.sparkChat > console.txt 2>&1 &
+          for i in $(seq 100); do
+            xcrun simctl io "$SIM" screenshot "screenshots/test-$(printf %03d $i).png" >/dev/null 2>&1 || true
+            grep -qE 'All tests passed|Some tests failed' console.txt log.txt && break
+            sleep 2
+          done
+          grep -hE 'flutter:|Expected|Actual' console.txt log.txt | tail -60 || true
+          if ! grep -q 'All tests passed' console.txt log.txt; then
+            tail -40 console.txt log.txt
+            exit 1
+          fi
+      - name: Check that it builds for a real iPhone
+        run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: screenshots
