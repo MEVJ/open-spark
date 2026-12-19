@@ -149,10 +149,33 @@ jobs:
         run: |
           mkdir dist
           case ${{ matrix.system }} in
-            windows) 7z a dist/spark-chat-windows.zip "./${{ matrix.app }}/*" ;;
+            windows) 7z a dist/spark-chat-windows.zip "./${{ matrix.app }}/*" "-x!*.lib" ;;
             macos) ditto -c -k --keepParent "${{ matrix.app }}/spark_chat.app" dist/spark-chat-macos.zip ;;
             linux) tar czf dist/spark-chat-linux.tar.gz -C "$(dirname "${{ matrix.app }}")" bundle ;;
           esac
+      - name: Build and try the Windows installer
+        if: matrix.system == 'windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" windows\installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Start-Process dist\spark-chat-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA\Programs\Spark Chat"
+          if (-not (Test-Path "$folder\spark_chat.exe")) { $folder = "$env:ProgramFiles\Spark Chat" }
+          $app = Start-Process "$folder\spark_chat.exe" -PassThru
+          Start-Sleep 10
+          $app.Refresh()
+          if ($app.HasExited) { throw "The installed app closed: $($app.ExitCode)" }
+          "Running from ${folder}: $($app.MainWindowTitle)"
+          Stop-Process $app
+          Start-Sleep 2
+          Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 3
+          if (Test-Path "$folder\spark_chat.exe") { throw 'Uninstalling left the app behind' }
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.system }}
