@@ -115,7 +115,7 @@ dart test
 An `ios` folder exists, but iOS is untested and attachments need native code
 that is written only for Android.
 
-## Credits
+## License
 
-The interface uses the [Inter](https://rsms.me/inter/) font, under the
+[MIT](LICENSE). The bundled [Inter](https://rsms.me/inter/) font has its own license, the
 [SIL Open Font License](assets/fonts/Inter-LICENSE.txt).
