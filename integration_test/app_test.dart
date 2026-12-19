@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:integration_test/integration_test.dart';
@@ -70,6 +70,9 @@ void main() {
       find.byType(EditableText).first,
       'http://127.0.0.1:${server.port}',
     );
+    // The iPhone keyboard covers the button, so scroll to it.
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Connect'));
     await tester.pump();
     await tester.tap(find.text('Connect'));
     await _waitFor(tester, find.text('What are you working on?'));
@@ -112,6 +115,23 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await _hold(tester);
+
+    // The least room there is: landscape, the keyboard and a long message.
+    addTearDown(() => SystemChrome.setPreferredOrientations([]));
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+    ]);
+    await _hold(tester);
+    await tester.tap(find.byType(EditableText).first);
+    await _hold(tester);
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(EditableText).first, 'line\n' * 6);
+    await _hold(tester);
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byIcon(Icons.arrow_upward_rounded).hitTestable(),
+      findsOneWidget,
+    );
   });
 }
 
