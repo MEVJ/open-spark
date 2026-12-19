@@ -12,8 +12,8 @@ as Ollama.
 </p>
 
 > **Early development.** Works on Android with two vLLM servers. The iPhone
-> version is written but untested, and so are Ollama and other servers. The
-> name is a working title.
+> version is tested in the simulator, but not yet on a real iPhone. Ollama and
+> other servers are untested. The name is a working title.
 
 ## Features
 
