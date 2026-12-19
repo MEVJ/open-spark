@@ -23,7 +23,7 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final _input = TextEditingController();
-  final _focus = FocusNode();
+  late final _focus = FocusNode(onKeyEvent: isDesktop ? _onKey : null);
   var _scroll = ScrollController();
   String? _scrolledChat;
 
@@ -128,6 +128,22 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  /// Enter sends and Shift+Enter starts a new line.
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final isEnter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (!isEnter ||
+        event is KeyUpEvent ||
+        HardwareKeyboard.instance.isShiftPressed ||
+        // Enter also confirms a word in Chinese, Japanese and Korean input.
+        _input.value.isComposingRangeValid) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) _send();
+    return KeyEventResult.handled;
+  }
+
   void _send([String? suggestion]) {
     final text = suggestion ?? _input.text;
     final state = AppScope.of(context);
@@ -135,8 +151,8 @@ class _ChatPageState extends State<ChatPage> {
     final attachments = editing?.attachments ?? _attachments;
     if (state.isBusy || _preparing > 0) return;
     if (text.trim().isEmpty && attachments.isEmpty) return;
-    // Close the keyboard to make room for the reply.
-    _focus.unfocus();
+    // Close the phone's keyboard to make room for the reply.
+    if (!isDesktop) _focus.unfocus();
     _cancelEdit();
     if (editing == null) _attachments = [];
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -170,6 +186,7 @@ class _ChatPageState extends State<ChatPage> {
     final page = Scaffold(
       drawer: isDesktop ? null : const HistoryDrawer(),
       appBar: AppBar(
+        titleSpacing: isDesktop ? 20 : null,
         title: Text(chat?.title ?? '', overflow: TextOverflow.ellipsis),
         actions: [
           if (chat != null)

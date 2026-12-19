@@ -36,9 +36,9 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 
 # Separate, because the Windows headers it uses need C++ exceptions, which the
-# standard settings turn off.
+# standard settings turn off, and C++20 coroutines.
 add_library(pdf_reader STATIC "pdf_reader.cpp")
-target_compile_features(pdf_reader PUBLIC cxx_std_17)
+target_compile_features(pdf_reader PRIVATE cxx_std_20)
 target_compile_options(pdf_reader PRIVATE /W3 /EHsc)
 target_compile_definitions(pdf_reader PRIVATE "NOMINMAX")
 target_link_libraries(pdf_reader PUBLIC "windowsapp.lib")

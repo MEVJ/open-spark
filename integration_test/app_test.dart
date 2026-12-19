@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:integration_test/integration_test.dart';
@@ -44,11 +44,14 @@ void main() {
       final pdf = await readAttachment(await _write('two.pdf', _pdf()));
       expect(pdf.pageCount, 2);
       final upright = await _decode(pdf.images[0]);
-      expect((upright.width, upright.height), (768, 1536));
+      // Some PDF readers round the short side up.
+      expect(upright.width, closeTo(768, 1));
+      expect(upright.height, 1536);
       expect(await _isRed(upright, 0.5, 0.25), isTrue);
       expect(await _isWhite(upright, 0.5, 0.75), isTrue);
       final sideways = await _decode(pdf.images[1]);
-      expect((sideways.width, sideways.height), (1536, 768));
+      expect(sideways.width, 1536);
+      expect(sideways.height, closeTo(768, 1));
       expect(await _isRed(sideways, 0.75, 0.5), isTrue);
       expect(await _isWhite(sideways, 0.25, 0.5), isTrue);
     });
@@ -89,7 +92,18 @@ void main() {
       // On computers the menu's search box comes first.
       await tester.enterText(find.byType(EditableText).last, text);
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      if (isDesktop) {
+        final sent = requests.length;
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        await _hold(tester, const Duration(milliseconds: 500));
+        expect(requests.length, sent, reason: 'Shift+Enter does not send');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      } else {
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      }
       await _waitFor(
         tester,
         find.textContaining('You said: $text', findRichText: true),
