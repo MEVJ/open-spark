@@ -185,7 +185,11 @@ Future<HttpServer> _startServer(List<Map<String, Object?>> requests) async {
 }
 
 Future<XFile> _write(String name, List<int> bytes) async {
-  final folder = await Directory.systemTemp.createTemp('test');
+  // The pickers on Android use this folder, not Dart's temporary one.
+  final temporary = Platform.isAndroid
+      ? Directory('${Directory.systemTemp.parent.path}/cache')
+      : Directory.systemTemp;
+  final folder = await temporary.createTemp('test');
   final file = File('${folder.path}/$name');
   await file.writeAsBytes(bytes);
   return XFile(file.path);
