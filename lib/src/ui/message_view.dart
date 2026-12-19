@@ -1,0 +1,318 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../api/thinking.dart';
+import '../data/models.dart';
+import '../tools/tools.dart';
+import 'app.dart';
+import 'attachment_view.dart';
+import 'copy_button.dart';
+import 'markdown_view.dart';
+
+class UserMessage extends StatelessWidget {
+  const UserMessage(this.message, {super.key, required this.onEdit});
+
+  final Message message;
+  final VoidCallback onEdit;
+
+  void _actions(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.copy_rounded),
+            title: const Text('Copy'),
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: message.text));
+              Navigator.pop(sheet);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text('Edit and resend'),
+            onTap: () {
+              Navigator.pop(sheet);
+              onEdit();
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(18)
+        .copyWith(bottomRight: const Radius.circular(6));
+    final bubble = Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+      ),
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: shape,
+        child: InkWell(
+          borderRadius: shape,
+          onTap: () => _actions(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Text(
+              message.text,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: 8,
+        children: [
+          // Takes the full width, so that everything sits on the right.
+          const SizedBox(width: double.infinity),
+          if (message.attachments.isNotEmpty)
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final a in message.attachments)
+                  AttachmentView(
+                    a,
+                    photoSize: message.attachments.length == 1 ? 260 : 110,
+                    crop: message.attachments.length > 1,
+                  ),
+              ],
+            ),
+          if (message.text.isNotEmpty) bubble,
+        ],
+      ),
+    );
+  }
+}
+
+class AssistantMessage extends StatelessWidget {
+  const AssistantMessage(
+    this.message, {
+    super.key,
+    required this.isLast,
+    required this.isGenerating,
+  });
+
+  final Message message;
+  final bool isLast;
+  final bool isGenerating;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final parts = splitThinking(message.text);
+    final answer = parts.answer;
+    final thinking = [
+      message.reasoning,
+      parts.thinking,
+    ].where((t) => t.isNotEmpty).join('\n\n');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (thinking.isNotEmpty)
+            ThinkingBox(
+              text: thinking,
+              isActive: isGenerating && answer.isEmpty,
+              elapsedMs: message.thinkingMs,
+            ),
+          for (final step in message.tools) _ToolStepView(step),
+          if (isGenerating && answer.isEmpty && thinking.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: _Spinner(),
+            ),
+          if (answer.isNotEmpty) SelectionArea(child: MarkdownView(answer)),
+          if (message.error case final error?)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                error,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ),
+          if (!isGenerating)
+            Transform.translate(
+              // Lines the first icon up with the text above it.
+              offset: const Offset(-12, 0),
+              child: Row(
+                children: [
+                  if (answer.isNotEmpty)
+                    CopyButton(answer, tooltip: 'Copy reply'),
+                  if (isLast)
+                    IconButton(
+                      tooltip: 'Try again',
+                      icon: Icon(
+                        Icons.refresh_rounded,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      onPressed: state.isBusy ? null : state.regenerate,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The model's thinking, in a grey box that stays out of the way.
+class ThinkingBox extends StatefulWidget {
+  const ThinkingBox({
+    super.key,
+    required this.text,
+    required this.isActive,
+    this.elapsedMs,
+  });
+
+  final String text;
+  final bool isActive;
+  final int? elapsedMs;
+
+  @override
+  State<ThinkingBox> createState() => _ThinkingBoxState();
+}
+
+class _ThinkingBoxState extends State<ThinkingBox> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final grey = colors.onSurfaceVariant;
+    final elapsed = widget.elapsedMs;
+    final title = widget.isActive
+        ? 'Thinking…'
+        : elapsed == null
+        ? 'Thoughts'
+        : 'Thought for ${(elapsed / 1000).ceil()}s';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    if (widget.isActive)
+                      const _Spinner()
+                    else
+                      Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 18,
+                        color: grey,
+                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(fontSize: 14, color: grey),
+                      ),
+                    ),
+                    Icon(
+                      _open ? Icons.expand_less : Icons.expand_more,
+                      size: 20,
+                      color: grey,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_open)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: SelectionArea(
+                  child: Text(
+                    widget.text,
+                    style: TextStyle(fontSize: 14, height: 1.5, color: grey),
+                  ),
+                ),
+              )
+            else if (widget.isActive)
+              // A glimpse of the latest thought while it works.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: Text(
+                  widget.text.trim().split('\n').last,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: grey),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolStepView extends StatelessWidget {
+  const _ToolStepView(this.step);
+
+  final ToolStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
+    final tool = builtInTools.where((t) => t.name == step.name).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10, left: 12),
+      child: Row(
+        children: [
+          Icon(Icons.build_outlined, size: 17, color: grey),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${tool?.label ?? step.name}: ${step.result}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: grey),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 18,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  );
+}

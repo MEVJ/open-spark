@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#101314</color>
+    <color name="mark">#5CC8BA</color>
+    <color name="on_mark">#06302C</color>
+</resources>

@@ -1,0 +1,559 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../api/model_card.dart';
+import '../data/attachments.dart';
+import '../data/models.dart';
+import 'app.dart';
+import 'attachment_view.dart';
+import 'history_drawer.dart';
+import 'message_view.dart';
+import 'model_sheet.dart';
+import 'presets.dart';
+import 'widgets.dart';
+
+class ChatPage extends StatefulWidget {
+  const ChatPage({super.key});
+
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  final _input = TextEditingController();
+  final _focus = FocusNode();
+  var _scroll = ScrollController();
+  String? _scrolledChat;
+
+  /// Each chat's list needs its own controller, because the old and new lists
+  /// overlap for a moment when switching.
+  void _useScrollFor(String? chatId) {
+    if (chatId == _scrolledChat) return;
+    _scrolledChat = chatId;
+    final old = _scroll;
+    _scroll = ScrollController();
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  /// The earlier message being rewritten, if any.
+  Message? _editing;
+
+  List<Attachment> _attachments = [];
+
+  /// How many files are still being prepared.
+  int _preparing = 0;
+
+  Future<void> _attach(
+    Future<List<XFile>> Function() pick, {
+    bool isPhoto = false,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+    final List<XFile> files;
+    try {
+      files = await pick();
+    } on PlatformException {
+      say("The file couldn't be opened.");
+      return;
+    }
+    if (!mounted || files.isEmpty) return;
+    setState(() => _preparing += files.length);
+    for (final file in files) {
+      Attachment? added;
+      try {
+        added = await readAttachment(file, isPhoto: isPhoto);
+      } on AttachmentException catch (e) {
+        say(e.message);
+      }
+      if (!mounted) return;
+      setState(() {
+        _preparing--;
+        if (added != null) _attachments = [..._attachments, added];
+      });
+    }
+  }
+
+  void _showAttachSheet() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) {
+      Widget option(String label, IconData icon, VoidCallback onTap) =>
+          Expanded(
+            child: PickTile(
+              label: label,
+              icon: icon,
+              onTap: () {
+                Navigator.pop(sheet);
+                onTap();
+              },
+            ),
+          );
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Row(
+            spacing: 10,
+            children: [
+              option(
+                'Camera',
+                Icons.photo_camera_outlined,
+                () => _attach(takePhoto, isPhoto: true),
+              ),
+              option(
+                'Photos',
+                Icons.photo_outlined,
+                () => _attach(pickPhotos, isPhoto: true),
+              ),
+              option(
+                'Files',
+                Icons.description_outlined,
+                () => _attach(pickDocuments),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _focus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _send([String? suggestion]) {
+    final text = suggestion ?? _input.text;
+    final state = AppScope.of(context);
+    final editing = _editing;
+    final attachments = editing?.attachments ?? _attachments;
+    if (state.isBusy || _preparing > 0) return;
+    if (text.trim().isEmpty && attachments.isEmpty) return;
+    _cancelEdit();
+    if (editing == null) _attachments = [];
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (editing == null) {
+      state.send(text, attachments: attachments);
+    } else {
+      state.editAndResend(editing, text);
+    }
+  }
+
+  void _startEdit(Message message) {
+    setState(() => _editing = message);
+    _input.text = message.text;
+    _focus.requestFocus();
+  }
+
+  void _cancelEdit() {
+    setState(() => _editing = null);
+    _input.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final chat = state.current;
+    final messages = chat?.messages ?? const <Message>[];
+    _useScrollFor(chat?.id);
+    // Opening another chat abandons the edit.
+    if (!messages.contains(_editing)) _editing = null;
+
+    return Scaffold(
+      drawer: const HistoryDrawer(),
+      appBar: AppBar(
+        title: Text(chat?.title ?? '', overflow: TextOverflow.ellipsis),
+        actions: [
+          if (chat != null)
+            IconButton(
+              tooltip: 'New chat',
+              icon: const Icon(Icons.add_comment_outlined),
+              onPressed: state.newChat,
+            ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: Column(
+              children: [
+                Expanded(
+                  child: messages.isEmpty
+                      ? _Welcome(
+                          onPhoto: () => _attach(pickPhotos, isPhoto: true),
+                          onFile: () => _attach(pickDocuments),
+                        )
+                      : Stack(
+                          alignment: Alignment.bottomCenter,
+                          children: [
+                            // Reversed, so the view stays at the newest text
+                            // as it grows unless the reader scrolls away.
+                            ListView.builder(
+                              key: ValueKey(chat?.id),
+                              controller: _scroll,
+                              reverse: true,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              itemCount: messages.length,
+                              itemBuilder: (context, i) {
+                                final message =
+                                    messages[messages.length - 1 - i];
+                                return message.isUser
+                                    ? UserMessage(
+                                        message,
+                                        onEdit: () => _startEdit(message),
+                                      )
+                                    : AssistantMessage(
+                                        message,
+                                        key: ObjectKey(message),
+                                        isLast: i == 0,
+                                        isGenerating:
+                                            i == 0 && state.isGenerating(chat),
+                                      );
+                              },
+                            ),
+                            _JumpToLatest(_scroll),
+                          ],
+                        ),
+                ),
+                if (_editing != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 24, right: 12),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Editing. Later messages are replaced.'),
+                        ),
+                        TextButton(
+                          onPressed: _cancelEdit,
+                          child: const Text('Cancel'),
+                        ),
+                      ],
+                    ),
+                  ),
+                _Composer(
+                  input: _input,
+                  focus: _focus,
+                  attachments: _editing?.attachments ?? _attachments,
+                  preparing: _preparing,
+                  onAttach: _editing == null ? _showAttachSheet : null,
+                  onRemove: _editing != null
+                      ? null
+                      : (a) => setState(
+                          () => _attachments = [
+                            for (final other in _attachments)
+                              if (!identical(other, a)) other,
+                          ],
+                        ),
+                  onSend: _send,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.onPhoto, required this.onFile});
+
+  final VoidCallback onPhoto;
+  final VoidCallback onFile;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Align(
+      alignment: const Alignment(0, 0.4),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Text(
+              state.preset?.name ?? 'What are you working on?',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 20),
+            Section(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Summarize a document'),
+                  subtitle: const Text('PDF, Word or text'),
+                  onTap: onFile,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_outlined),
+                  title: const Text('Ask about a photo'),
+                  subtitle: const Text('Charts, receipts, screenshots'),
+                  onTap: onPhoto,
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final preset in state.presets.take(6))
+                  ChoiceChip(
+                    label: Text(preset.name),
+                    selected: preset.id == state.preset?.id,
+                    onSelected: (on) => state.usePreset(on ? preset : null),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _JumpToLatest extends StatelessWidget {
+  const _JumpToLatest(this.scroll);
+
+  final ScrollController scroll;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: scroll,
+    builder: (context, _) {
+      if (!scroll.hasClients || scroll.offset < 240) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: IconButton.outlined(
+          tooltip: 'Jump to latest',
+          style: IconButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          icon: const Icon(Icons.arrow_downward_rounded),
+          onPressed: () => scroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.input,
+    required this.focus,
+    required this.attachments,
+    required this.preparing,
+    required this.onAttach,
+    required this.onRemove,
+    required this.onSend,
+  });
+
+  final TextEditingController input;
+  final FocusNode focus;
+  final List<Attachment> attachments;
+  final int preparing;
+  final VoidCallback? onAttach;
+  final ValueChanged<Attachment>? onRemove;
+
+  /// Sends the typed text, or the given suggestion instead.
+  final void Function([String? suggestion]) onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final model = state.selection.model;
+    final effort = state.selection.effort;
+    final showEffort =
+        effort != Effort.auto && state.card.efforts.contains(effort);
+
+    final files = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final a in attachments)
+            AttachmentView(
+              a,
+              onRemove: onRemove == null ? null : () => onRemove!(a),
+            ),
+          if (preparing > 0)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    final suggestions = ListenableBuilder(
+      listenable: input,
+      builder: (context, _) => input.text.isNotEmpty
+          ? const SizedBox.shrink()
+          : Wrap(
+              spacing: 8,
+              children: [
+                for (final (label, prompt) in const [
+                  ('Summarize', 'Summarize this.'),
+                  ('Key points', 'List the key points.'),
+                  ('Extract text', 'Write out all the text in this.'),
+                ])
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => onSend(prompt),
+                  ),
+              ],
+            ),
+    );
+
+    final modelButton = TextButton(
+      onPressed: () => showModelSheet(context),
+      style: TextButton.styleFrom(
+        foregroundColor: colors.onSurface,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              model == null
+                  ? 'Choose model'
+                  : state.modelName(state.selection.providerId, model),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (showEffort)
+            Text(
+              '  ${effort.label}',
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+          const SizedBox(width: 2),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 18,
+            color: colors.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+
+    final sendStyle = IconButton.styleFrom(
+      backgroundColor: colors.secondary,
+      foregroundColor: colors.onSecondary,
+      disabledBackgroundColor: colors.surfaceContainerHigh,
+      disabledForegroundColor: colors.outline,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          if (attachments.isNotEmpty && preparing == 0 && !state.isBusy)
+            suggestions,
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (attachments.isNotEmpty || preparing > 0) files,
+                TextField(
+                  controller: input,
+                  focusNode: focus,
+                  minLines: 1,
+                  maxLines: 7,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
+                  decoration: const InputDecoration(
+                    hintText: 'Ask anything',
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.fromLTRB(10, 10, 10, 8),
+                  ),
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Add photos or files',
+                      icon: const Icon(Icons.add_rounded, size: 24),
+                      onPressed: onAttach,
+                    ),
+                    IconButton(
+                      tooltip: 'Presets',
+                      icon: Icon(
+                        Icons.tune_rounded,
+                        color: state.preset == null ? null : colors.primary,
+                      ),
+                      onPressed: () => showPresetSheet(context),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: modelButton,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    if (state.isBusy)
+                      IconButton(
+                        tooltip: 'Stop',
+                        style: sendStyle,
+                        icon: const Icon(Icons.stop_rounded),
+                        onPressed: state.stop,
+                      )
+                    else
+                      ListenableBuilder(
+                        listenable: input,
+                        builder: (context, _) => IconButton(
+                          tooltip: 'Send',
+                          style: sendStyle,
+                          icon: const Icon(Icons.arrow_upward_rounded),
+                          onPressed:
+                              preparing > 0 ||
+                                  (input.text.trim().isEmpty &&
+                                      attachments.isEmpty)
+                              ? null
+                              : onSend,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

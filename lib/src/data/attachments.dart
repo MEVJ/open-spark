@@ -1,0 +1,110 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+
+import 'models.dart';
+
+/// A file that can't be attached, with a message for the user.
+class AttachmentException implements Exception {
+  const AttachmentException(this.message);
+  final String message;
+}
+
+const _channel = MethodChannel('spark_chat/files');
+const _maxPages = 30;
+const _imageTypes = {
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.heic',
+  '.heif',
+  '.avif',
+};
+
+Future<List<XFile>> pickPhotos() => ImagePicker().pickMultiImage();
+
+Future<List<XFile>> takePhoto() async => [
+  ?await ImagePicker().pickImage(source: ImageSource.camera),
+];
+
+Future<List<XFile>> pickDocuments() => openFiles();
+
+/// Prepares a picked file on the phone. PDF pages become images, because model
+/// servers don't accept PDF files; that also covers scanned documents.
+Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
+  final source = File(file.path);
+  try {
+    final type = p.extension(file.name).toLowerCase();
+    if (isPhoto || _imageTypes.contains(type)) {
+      final bytes = await _channel.invokeMethod<Uint8List>('image', {
+        'path': file.path,
+      });
+      // The photo picker only gives a number as the name.
+      return Attachment(name: isPhoto ? 'Photo' : file.name, images: [bytes!]);
+    }
+    if (type == '.pdf') {
+      final pdf = (await _channel.invokeMapMethod<String, Object?>('pdf', {
+        'path': file.path,
+        'maxPages': _maxPages,
+      }))!;
+      return Attachment(
+        name: file.name,
+        images: (pdf['pages']! as List).cast(),
+        pageCount: pdf['count']! as int,
+      );
+    }
+    final String text;
+    if (type == '.docx') {
+      text = (await _channel.invokeMethod<String>('docx', {
+        'path': file.path,
+      }))!;
+    } else {
+      if (await source.length() > 4 * 1024 * 1024) {
+        throw AttachmentException('${file.name} is too large.');
+      }
+      text = decodeText(await source.readAsBytes());
+    }
+    if (text.trim().isEmpty) {
+      throw AttachmentException('${file.name} has no text.');
+    }
+    return Attachment.text(file.name, text);
+  } on PlatformException catch (e) {
+    throw AttachmentException(
+      e.code == 'locked'
+          ? '${file.name} is protected by a password.'
+          : "${file.name} couldn't be read.",
+    );
+  } on FormatException {
+    throw AttachmentException(
+      "${file.name} isn't supported. Use a PDF, Word, text or image file.",
+    );
+  } on FileSystemException {
+    throw AttachmentException("${file.name} couldn't be read.");
+  } finally {
+    await _deleteCopy(source);
+  }
+}
+
+/// Throws a [FormatException] for anything that isn't text.
+String decodeText(List<int> bytes) {
+  final text = utf8.decode(bytes);
+  if (text.contains('\u0000')) throw const FormatException('Not text');
+  return text;
+}
+
+/// The pickers leave a copy in the app's cache.
+Future<void> _deleteCopy(File file) async {
+  if (!file.path.contains('/cache/')) return;
+  try {
+    await file.delete();
+  } on FileSystemException {
+    // Android clears the cache itself when it needs to.
+  }
+}

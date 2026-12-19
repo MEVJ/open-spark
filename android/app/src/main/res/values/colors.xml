@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same as in lib/src/ui/theme.dart. -->
+<resources>
+    <color name="icon_background">#0F766E</color>
+    <color name="white">#FFFFFF</color>
+    <color name="surface">#F5F6F5</color>
+    <color name="mark">#0F766E</color>
+    <color name="on_mark">#FFFFFF</color>
+</resources>

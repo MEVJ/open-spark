@@ -1,0 +1,299 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../api/model_card.dart';
+
+typedef Json = Map<String, Object?>;
+
+String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+/// A server. Its API key is kept apart, in the phone's secure storage.
+class ProviderConfig {
+  const ProviderConfig({
+    required this.id,
+    required this.name,
+    required this.url,
+  });
+
+  final String id;
+  final String name;
+  final String url;
+
+  Json toJson() => {'id': id, 'name': name, 'url': url};
+
+  factory ProviderConfig.fromJson(Json j) => ProviderConfig(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    url: j['url'] as String,
+  );
+}
+
+/// Which model answers, and how hard it thinks.
+class Selection {
+  const Selection({this.providerId, this.model, this.effort = Effort.auto});
+
+  final String? providerId;
+  final String? model;
+  final Effort effort;
+
+  Json toJson() => {
+    'providerId': providerId,
+    'model': model,
+    'effort': effort.name,
+  };
+
+  factory Selection.fromJson(Json j) => Selection(
+    providerId: j['providerId'] as String?,
+    model: j['model'] as String?,
+    effort: Effort.parse(j['effort']),
+  );
+}
+
+/// A saved way of working: instructions, plus optionally a model and effort.
+class Preset {
+  const Preset({
+    required this.id,
+    required this.name,
+    this.instructions = '',
+    this.temperature,
+    this.selection,
+  });
+
+  final String id;
+  final String name;
+  final String instructions;
+  final double? temperature;
+
+  /// Null keeps whatever model is in use.
+  final Selection? selection;
+
+  Json toJson() => {
+    'id': id,
+    'name': name,
+    'instructions': instructions,
+    'temperature': temperature,
+    'selection': selection?.toJson(),
+  };
+
+  factory Preset.fromJson(Json j) => Preset(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    instructions: j['instructions'] as String? ?? '',
+    temperature: (j['temperature'] as num?)?.toDouble(),
+    selection: j['selection'] is Map
+        ? Selection.fromJson((j['selection'] as Map).cast())
+        : null,
+  );
+}
+
+/// A tool the model used while answering, and what came back.
+class ToolStep {
+  const ToolStep(this.name, this.arguments, this.result);
+
+  final String name;
+  final String arguments;
+  final String result;
+}
+
+/// A photo or document sent with a message, ready for the model: either
+/// images (a photo, or the pages of a PDF) or text.
+class Attachment {
+  const Attachment({
+    required this.name,
+    this.images = const [],
+    this.text,
+    this.pageCount,
+  });
+
+  /// Keeps roughly the first 60,000 words of a long file.
+  factory Attachment.text(String name, String text) => Attachment(
+    name: name,
+    text: text.length > maxText
+        ? '${text.substring(0, maxText)}\n[The rest of the file was cut off.]'
+        : text,
+  );
+
+  static const maxText = 400000;
+
+  final String name;
+  final List<Uint8List> images;
+  final String? text;
+
+  /// Pages in the original PDF, which may be more than [images].
+  final int? pageCount;
+
+  bool get isPhoto => text == null && pageCount == null;
+
+  String get description => switch (pageCount) {
+    final n? when n > images.length => 'First ${images.length} of $n pages',
+    1 => '1 page',
+    final n? => '$n pages',
+    null => isPhoto ? 'Photo' : 'Document',
+  };
+
+  /// What the model reads besides the images.
+  String get prompt => switch (text) {
+    final text? => '<document name="$name">\n$text\n</document>',
+    null when isPhoto => '',
+    null =>
+      'The document "$name" is attached as one image per page '
+          '(${description.toLowerCase()}).',
+  };
+}
+
+class Message {
+  Message({
+    required this.isUser,
+    this.text = '',
+    this.reasoning = '',
+    this.thinkingMs,
+    this.error,
+    List<ToolStep>? tools,
+    this.attachments = const [],
+  }) : tools = tools ?? [];
+
+  final bool isUser;
+  String text;
+
+  /// Thinking the server sent in its own field.
+  String reasoning;
+  int? thinkingMs;
+  String? error;
+  final List<ToolStep> tools;
+  List<Attachment> attachments;
+
+  Json toRow() => {
+    'is_user': isUser ? 1 : 0,
+    'text': text,
+    'reasoning': reasoning,
+    'thinking_ms': thinkingMs,
+    'error': error,
+    'tools': jsonEncode([
+      for (final t in tools) [t.name, t.arguments, t.result],
+    ]),
+  };
+
+  factory Message.fromRow(Json r) => Message(
+    isUser: r['is_user'] == 1,
+    text: r['text'] as String,
+    reasoning: r['reasoning'] as String,
+    thinkingMs: r['thinking_ms'] as int?,
+    error: r['error'] as String?,
+    tools: [
+      for (final t in jsonDecode(r['tools'] as String) as List)
+        ToolStep(t[0] as String, t[1] as String, t[2] as String),
+    ],
+  );
+}
+
+class Chat {
+  Chat({
+    required this.id,
+    required this.title,
+    required this.updatedAt,
+    this.messages,
+    this.selection = const Selection(),
+    this.presetId,
+  });
+
+  final String id;
+  String title;
+  DateTime updatedAt;
+
+  /// Null until the chat is opened.
+  List<Message>? messages;
+  Selection selection;
+  String? presetId;
+
+  Json toRow() => {
+    'id': id,
+    'title': title,
+    'updated_at': updatedAt.millisecondsSinceEpoch,
+    'provider_id': selection.providerId,
+    'model': selection.model,
+    'effort': selection.effort.name,
+    'preset_id': presetId,
+  };
+
+  factory Chat.fromRow(Json r) => Chat(
+    id: r['id'] as String,
+    title: r['title'] as String,
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(r['updated_at'] as int),
+    selection: Selection(
+      providerId: r['provider_id'] as String?,
+      model: r['model'] as String?,
+      effort: Effort.parse(r['effort']),
+    ),
+    presetId: r['preset_id'] as String?,
+  );
+}
+
+/// How one reply went. Kept on the device only.
+class Metric {
+  const Metric({
+    required this.createdAt,
+    required this.provider,
+    required this.model,
+    required this.totalMs,
+    required this.outcome,
+    this.promptTokens,
+    this.completionTokens,
+    this.firstTokenMs,
+  });
+
+  final DateTime createdAt;
+  final String provider;
+  final String model;
+  final int totalMs;
+
+  /// `done`, `stopped` or `error`.
+  final String outcome;
+  final int? promptTokens;
+  final int? completionTokens;
+  final int? firstTokenMs;
+
+  Json toRow() => {
+    'created_at': createdAt.millisecondsSinceEpoch,
+    'provider': provider,
+    'model': model,
+    'prompt_tokens': promptTokens,
+    'completion_tokens': completionTokens,
+    'first_token_ms': firstTokenMs,
+    'total_ms': totalMs,
+    'outcome': outcome,
+  };
+}
+
+/// Metrics for one model, added up.
+class ModelUsage {
+  const ModelUsage({
+    required this.provider,
+    required this.model,
+    required this.replies,
+    required this.promptTokens,
+    required this.completionTokens,
+    required this.errors,
+    this.firstTokenMs,
+    this.tokensPerSecond,
+  });
+
+  final String provider;
+  final String model;
+  final int replies;
+  final int promptTokens;
+  final int completionTokens;
+  final int errors;
+  final double? firstTokenMs;
+  final double? tokensPerSecond;
+
+  factory ModelUsage.fromRow(Json r) => ModelUsage(
+    provider: r['provider'] as String,
+    model: r['model'] as String,
+    replies: r['replies'] as int,
+    promptTokens: r['prompt_tokens'] as int,
+    completionTokens: r['completion_tokens'] as int,
+    errors: r['errors'] as int,
+    firstTokenMs: (r['first_token_ms'] as num?)?.toDouble(),
+    tokensPerSecond: (r['tokens_per_second'] as num?)?.toDouble(),
+  );
+}

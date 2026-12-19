@@ -1,0 +1,107 @@
+import 'dart:typed_data';
+
+import 'package:spark_chat/src/api/model_card.dart';
+import 'package:spark_chat/src/data/database.dart';
+import 'package:spark_chat/src/data/models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late AppDatabase db;
+  final now = DateTime(2026, 12, 19);
+
+  setUp(() async {
+    sqfliteFfiInit();
+    db = await AppDatabase.open(databaseFactoryFfi, path: inMemoryDatabasePath);
+  });
+  tearDown(() => db.close());
+
+  Future<Chat> add(String id, int daysOld, {String text = 'hello'}) async {
+    final chat = Chat(
+      id: id,
+      title: 'Chat $id',
+      updatedAt: now.subtract(Duration(days: daysOld)),
+      selection: const Selection(model: 'm', effort: Effort.high),
+    );
+    await db.putChat(chat);
+    await db.putMessage(id, 0, Message(isUser: true, text: text));
+    return chat;
+  }
+
+  Metric metric(int daysOld) => Metric(
+    createdAt: now.subtract(Duration(days: daysOld)),
+    provider: 'Spark',
+    model: 'qwen',
+    promptTokens: 10,
+    completionTokens: 101,
+    firstTokenMs: 500,
+    totalMs: 2500,
+    outcome: 'done',
+  );
+
+  test('deletes chats, messages and metrics older than 30 days', () async {
+    await add('old', 31);
+    await add('new', 29);
+    await db.addMetric(metric(31));
+    await db.addMetric(metric(29));
+    await db.deleteExpired(now: now);
+    expect((await db.chats()).map((c) => c.id), ['new']);
+    expect(await db.messages('old'), isEmpty);
+    expect(await db.messages('new'), hasLength(1));
+    expect((await db.usage()).single.replies, 1);
+  });
+
+  test('keeps attachments, and deletes them with their chat', () async {
+    await add('a', 1);
+    final pages = [
+      Uint8List.fromList([1]),
+      Uint8List.fromList([2]),
+    ];
+    await db.putMessage(
+      'a',
+      1,
+      Message(
+        isUser: true,
+        attachments: [
+          Attachment(name: 'r.pdf', images: pages, pageCount: 2),
+          Attachment.text('notes.txt', 'hi'),
+        ],
+      ),
+    );
+    final [pdf, notes] = (await db.messages('a'))[1].attachments;
+    expect(pdf.images, pages);
+    expect(pdf.description, '2 pages');
+    expect(notes.text, 'hi');
+    expect(notes.images, isEmpty);
+
+    await db.deleteChat('a');
+    await add('a', 1);
+    await db.putMessage('a', 1, Message(isUser: true));
+    expect((await db.messages('a'))[1].attachments, isEmpty);
+  });
+
+  test('updating a chat keeps its messages and choices', () async {
+    final chat = await add('a', 1);
+    chat.title = 'Renamed';
+    await db.putChat(chat);
+    expect((await db.chats()).single.title, 'Renamed');
+    expect((await db.chats()).single.selection.effort, Effort.high);
+    expect(await db.messages('a'), hasLength(1));
+  });
+
+  test('searches titles and text, treating wildcards literally', () async {
+    await add('a', 1, text: 'growth of 100% today');
+    await add('b', 1, text: 'growth of 1000 today');
+    expect(await db.searchChats('100%'), {'a'});
+    expect(await db.searchChats('chat B'), {'b'});
+  });
+
+  test('adds up usage and speed', () async {
+    await db.addMetric(metric(1));
+    await db.addMetric(metric(2));
+    final usage = (await db.usage()).single;
+    expect(usage.completionTokens, 202);
+    expect(usage.firstTokenMs, 500);
+    expect(usage.tokensPerSecond, 50);
+  });
+}
