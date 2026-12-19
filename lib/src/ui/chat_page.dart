@@ -133,6 +133,8 @@ class _ChatPageState extends State<ChatPage> {
     final attachments = editing?.attachments ?? _attachments;
     if (state.isBusy || _preparing > 0) return;
     if (text.trim().isEmpty && attachments.isEmpty) return;
+    // Close the keyboard to make room for the reply.
+    _focus.unfocus();
     _cancelEdit();
     if (editing == null) _attachments = [];
     if (_scroll.hasClients) _scroll.jumpTo(0);
