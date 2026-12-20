@@ -398,6 +398,14 @@ void main() {
     await _hold(tester, const Duration(seconds: 1));
     await tester.tap(find.byType(FilledButton).last);
     await _waitFor(tester, find.text('Backup restored'));
+    // It covers the buttons at the bottom for a moment.
+    for (
+      var i = 0;
+      i < 20 && find.byType(SnackBar).evaluate().isNotEmpty;
+      i++
+    ) {
+      await _hold(tester, const Duration(milliseconds: 500));
+    }
     expect(state.chats, hasLength(chats));
     expect(state.projects.single.name, 'House move');
     expect(await state.projectFiles(state.projects.single), hasLength(2));
