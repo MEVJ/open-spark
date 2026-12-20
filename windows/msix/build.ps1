@@ -7,7 +7,7 @@ param(
   [string]$IdentityName = 'OpenSpark.Openspark',
   [string]$Publisher = 'CN=F8A19429-4ED9-4743-89E9-DFB4C3CE8C5E',
   [string]$PublisherDisplayName = 'Open Spark',
-  [string]$DisplayName = 'Open Spark',
+  [string]$DisplayName = 'Open spark',
   [switch]$Test
 )
 $ErrorActionPreference = 'Stop'
