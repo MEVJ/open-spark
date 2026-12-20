@@ -194,7 +194,10 @@ class AssistantMessage extends StatelessWidget {
               isActive: isGenerating && answer.isEmpty,
               elapsedMs: message.thinkingMs,
             ),
-          for (final step in message.tools) _ToolStepView(step),
+          for (final step in message.tools)
+            step.name == projectFilesStep
+                ? _FilesUsed(step.result)
+                : _ToolStepView(step),
           if (state.activeTool case final tool? when isGenerating)
             Padding(
               padding: const EdgeInsets.only(left: 12, bottom: 10),
@@ -456,6 +459,35 @@ class _SourcesViewState extends State<SourcesView> {
 }
 
 /// What a tool returned. Tap to see all of it and what was sent.
+/// The project files that a reply is based on.
+class _FilesUsed extends StatelessWidget {
+  const _FilesUsed(this.names);
+
+  final String names;
+
+  @override
+  Widget build(BuildContext context) {
+    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      child: Row(
+        spacing: 10,
+        children: [
+          Icon(Icons.folder_outlined, size: 17, color: grey),
+          Expanded(
+            child: Text(
+              'Looked in $names',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: grey),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ToolStepView extends StatefulWidget {
   const _ToolStepView(this.step);
 

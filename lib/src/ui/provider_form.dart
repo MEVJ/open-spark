@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/openai_client.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'backup_page.dart';
 import 'widgets.dart';
 
 class OnboardingPage extends StatelessWidget {
@@ -37,6 +38,11 @@ class OnboardingPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
                 const ProviderForm(),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => restoreBackup(context),
+                  child: const Text('Restore a backup'),
+                ),
               ],
             ),
           ),

@@ -235,13 +235,38 @@ class _ChatPageState extends State<ChatPage> {
           ? null
           : AppBar(
               titleSpacing: isDesktop ? 20 : null,
-              title: Text(chat?.title ?? '', overflow: TextOverflow.ellipsis),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (chat != null)
+                    Text(chat.title, overflow: TextOverflow.ellipsis),
+                  if (state.project case final project?)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          Icons.folder_outlined,
+                          size: 15,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        Flexible(
+                          child: Text(
+                            project.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
               actions: [
                 if (chat != null)
                   IconButton(
                     tooltip: 'New chat',
                     icon: const Icon(Icons.add_comment_outlined),
-                    onPressed: state.newChat,
+                    onPressed: () => state.newChat(project: state.project),
                   ),
                 const SizedBox(width: 4),
               ],

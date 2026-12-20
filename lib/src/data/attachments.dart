@@ -42,7 +42,13 @@ Future<List<XFile>> pickDocuments() => openFiles();
 
 /// Prepares a picked file on the device. PDF pages become images, because model
 /// servers don't accept PDF files; that also covers scanned documents.
-Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
+///
+/// A chat sends the whole text, unlike a project, so it has to be shorter.
+Future<Attachment> readAttachment(
+  XFile file, {
+  bool isPhoto = false,
+  bool forProject = false,
+}) async {
   final source = File(file.path);
   try {
     final type = p.extension(file.name).toLowerCase();
@@ -89,6 +95,11 @@ Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
     }
     if (text.trim().isEmpty) {
       throw AttachmentException('${file.name} has no text.');
+    }
+    if (!forProject && text.length > 500000) {
+      throw AttachmentException(
+        '${file.name} is too long for a chat. Add it to a project instead.',
+      );
     }
     return Attachment.text(file.name, text);
   } on PdfException catch (e) {

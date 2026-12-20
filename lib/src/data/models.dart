@@ -187,6 +187,52 @@ class Preset {
   );
 }
 
+/// Chats that share instructions and files.
+class Project {
+  const Project({required this.id, required this.name, this.instructions = ''});
+
+  final String id;
+  final String name;
+  final String instructions;
+
+  Json toRow() => {'id': id, 'name': name, 'instructions': instructions};
+
+  factory Project.fromRow(Json r) => Project(
+    id: r['id'] as String,
+    name: r['name'] as String,
+    instructions: r['instructions'] as String,
+  );
+}
+
+/// A file in a project, kept as text so that it can be searched.
+class ProjectFile {
+  const ProjectFile({
+    required this.id,
+    required this.name,
+    required this.length,
+    this.pages,
+  });
+
+  final String id;
+  final String name;
+
+  /// Characters of text.
+  final int length;
+
+  /// Pages that the model read, for PDFs.
+  final int? pages;
+
+  factory ProjectFile.fromRow(Json r) => ProjectFile(
+    id: r['id'] as String,
+    name: r['name'] as String,
+    length: r['length'] as int,
+    pages: r['pages'] as int?,
+  );
+}
+
+/// The name under which a reply lists the project files it was given.
+const projectFilesStep = 'Project files';
+
 /// A tool the model used while answering, and what came back.
 class ToolStep {
   const ToolStep(this.name, this.arguments, this.result);
@@ -301,6 +347,7 @@ class Chat {
     this.messages,
     this.selection = const Selection(),
     this.presetId,
+    this.projectId,
     this.isPinned = false,
   });
 
@@ -312,6 +359,7 @@ class Chat {
   List<Message>? messages;
   Selection selection;
   String? presetId;
+  String? projectId;
 
   /// Pinned chats stay on top and are never cleaned up.
   bool isPinned;
@@ -324,6 +372,7 @@ class Chat {
     'model': selection.model,
     'effort': selection.effort.name,
     'preset_id': presetId,
+    'project_id': projectId,
     'pinned': isPinned ? 1 : 0,
   };
 
@@ -337,6 +386,7 @@ class Chat {
       effort: Effort.parse(r['effort']),
     ),
     presetId: r['preset_id'] as String?,
+    projectId: r['project_id'] as String?,
     isPinned: r['pinned'] == 1,
   );
 }
