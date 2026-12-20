@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show min;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show OffsetLayer;
@@ -49,7 +50,7 @@ void main() {
       state.newChat();
       await _hold(tester, 300);
       unawaited(state.send(text, attachments: files));
-      await _hold(tester, 1500);
+      await _hold(tester, 2500);
     }
 
     Future<void> openMenu() async {
@@ -64,10 +65,18 @@ void main() {
       apiKey: 'example',
     );
     await state.savePreset(
-      const Preset(id: 'writer', name: 'Writing helper', instructions: 'Edit.'),
+      const Preset(
+        id: 'writer',
+        name: 'Writing helper',
+        instructions: 'Keep my tone and make every sentence shorter.',
+      ),
     );
     await state.savePreset(
-      const Preset(id: 'code', name: 'Code review', instructions: 'Review.'),
+      const Preset(
+        id: 'code',
+        name: 'Code review',
+        instructions: 'Look for bugs first, then style.',
+      ),
     );
     await _waitFor(tester, find.text('What are you working on?'));
     await shoot('welcome');
@@ -99,7 +108,9 @@ void main() {
       url: '$address/mcp',
       apiKey: '',
     );
-    await state.setToolAccess(tools.id, ToolAccess.ask);
+    final [search, page, _] = tools.tools;
+    await state.setToolAccess(tools.id, ToolAccess.ask, search);
+    await state.setToolAccess(tools.id, ToolAccess.always, page);
     await ask('How tall is Mount Fuji?');
     await _waitFor(tester, find.text('This reply'));
     await shoot('permission');
@@ -115,6 +126,12 @@ void main() {
     await tester.tapAt(const Offset(20, 60));
     await _hold(tester, 1000);
 
+    await tester.tap(find.byTooltip('Presets'));
+    await _waitFor(tester, find.text('No preset'));
+    await shoot('presets');
+    await tester.tapAt(const Offset(20, 60));
+    await _hold(tester, 1000);
+
     if (!isDesktop) {
       await openMenu();
       await shoot('history');
@@ -124,6 +141,32 @@ void main() {
     }
     await _waitFor(tester, find.byType(SettingsPage));
     await shoot('settings');
+
+    Future<void> show(Finder finder) async {
+      await tester.scrollUntilVisible(
+        finder,
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byType(SettingsPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await _hold(tester, 500);
+    }
+
+    await show(find.text('Web tools'));
+    await tester.tap(find.text('Web tools'));
+    await _waitFor(tester, find.text('All tools'));
+    await shoot('tools');
+    await tester.pageBack();
+    await _hold(tester, 1000);
+    await show(find.text('Report a reply or a problem'));
+    await shoot('privacy');
+    await tester.tap(find.text('Usage'));
+    await _waitFor(tester, find.byType(UsagePage));
+    await shoot('usage');
   });
 }
 
@@ -233,10 +276,8 @@ def duplicates(folder):
             data = file.read_bytes()
             key = sha256(data).digest()
             same[key].append(file)
-    return [
-        files for files in same.values()
-        if len(files) > 1
-    ]
+    groups = same.values()
+    return [g for g in groups if g[1:]]
 ```
 
 Nothing is deleted. Check the list first, then decide.
@@ -327,17 +368,22 @@ Future<HttpServer> _serve() async {
             },
             'tools/list' => {
               'tools': [
-                {
-                  'name': 'web_search',
-                  'title': 'Web search',
-                  'description': 'Searches the web.',
-                  'inputSchema': {
-                    'type': 'object',
-                    'properties': {
-                      'query': {'type': 'string'},
+                for (final (name, title, about) in [
+                  ('web_search', 'Web search', 'Searches the web.'),
+                  ('read_page', 'Read a page', 'Reads the text of a web page.'),
+                  ('news', 'News', 'Finds the latest headlines.'),
+                ])
+                  {
+                    'name': name,
+                    'title': title,
+                    'description': about,
+                    'inputSchema': {
+                      'type': 'object',
+                      'properties': {
+                        'query': {'type': 'string'},
+                      },
                     },
                   },
-                },
               ],
             },
             _ => {
@@ -393,9 +439,16 @@ Future<HttpServer> _serve() async {
               },
             }
           else
-            {
-              'delta': {'content': text},
-            },
+            // In pieces, so that the usage page shows a believable speed.
+            for (var i = 0; i < text.length; i += 1 + text.length ~/ 12)
+              {
+                'delta': {
+                  'content': text.substring(
+                    i,
+                    min(text.length, i + 1 + text.length ~/ 12),
+                  ),
+                },
+              },
           {'delta': <String, Object?>{}, 'finish_reason': 'stop'},
         ]) {
           response.write(
@@ -403,8 +456,17 @@ Future<HttpServer> _serve() async {
               'choices': [choice],
             })}\n\n',
           );
+          await response.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 120));
         }
-        response.write('data: [DONE]\n\n');
+        final usage = {
+          'prompt_tokens': 640,
+          'completion_tokens': 45 + text.length ~/ 40,
+        };
+        response.write(
+          'data: ${jsonEncode({'choices': <Object?>[], 'usage': usage})}\n\n'
+          'data: [DONE]\n\n',
+        );
       default:
         response.statusCode = 404;
     }
