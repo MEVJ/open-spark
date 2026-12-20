@@ -12,6 +12,7 @@ import 'history_drawer.dart';
 import 'message_view.dart';
 import 'model_sheet.dart';
 import 'presets.dart';
+import 'tool_servers.dart';
 import 'widgets.dart';
 
 class ChatPage extends StatefulWidget {
@@ -183,23 +184,35 @@ class _ChatPageState extends State<ChatPage> {
     // Opening another chat abandons the edit.
     if (!messages.contains(_editing)) _editing = null;
 
+    // Typing on a phone in landscape leaves room for little more than the
+    // message box.
+    final screen = MediaQuery.sizeOf(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final compact =
+        !isDesktop &&
+        keyboard > 0 &&
+        screen.width >= 560 &&
+        screen.height - keyboard < 300;
+
     final page = Scaffold(
       drawer: isDesktop ? null : const HistoryDrawer(),
-      appBar: AppBar(
-        titleSpacing: isDesktop ? 20 : null,
-        title: Text(chat?.title ?? '', overflow: TextOverflow.ellipsis),
-        actions: [
-          if (chat != null)
-            IconButton(
-              tooltip: 'New chat',
-              icon: const Icon(Icons.add_comment_outlined),
-              onPressed: state.newChat,
+      appBar: compact
+          ? null
+          : AppBar(
+              titleSpacing: isDesktop ? 20 : null,
+              title: Text(chat?.title ?? '', overflow: TextOverflow.ellipsis),
+              actions: [
+                if (chat != null)
+                  IconButton(
+                    tooltip: 'New chat',
+                    icon: const Icon(Icons.add_comment_outlined),
+                    onPressed: state.newChat,
+                  ),
+                const SizedBox(width: 4),
+              ],
             ),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: SafeArea(
-        top: false,
+        top: compact,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 800),
@@ -257,6 +270,8 @@ class _ChatPageState extends State<ChatPage> {
                       reverse: true,
                       child: Column(
                         children: [
+                          if (state.toolRequest case final request?)
+                            ToolRequestCard(request),
                           if (_editing != null)
                             Padding(
                               padding: const EdgeInsets.only(
@@ -280,6 +295,7 @@ class _ChatPageState extends State<ChatPage> {
                           _Composer(
                             input: _input,
                             focus: _focus,
+                            compact: compact,
                             attachments: _editing?.attachments ?? _attachments,
                             preparing: _preparing,
                             onAttach: _editing == null
@@ -413,6 +429,7 @@ class _Composer extends StatelessWidget {
   const _Composer({
     required this.input,
     required this.focus,
+    required this.compact,
     required this.attachments,
     required this.preparing,
     required this.onAttach,
@@ -422,6 +439,9 @@ class _Composer extends StatelessWidget {
 
   final TextEditingController input;
   final FocusNode focus;
+
+  /// Puts everything in one row.
+  final bool compact;
   final List<Attachment> attachments;
   final int preparing;
   final VoidCallback? onAttach;
@@ -515,6 +535,25 @@ class _Composer extends StatelessWidget {
       ),
     );
 
+    final field = TextField(
+      // Keeps the keyboard open when the layout changes.
+      key: GlobalObjectKey(focus),
+      controller: input,
+      focusNode: focus,
+      minLines: 1,
+      maxLines: compact ? 3 : 7,
+      textCapitalization: TextCapitalization.sentences,
+      style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
+      decoration: const InputDecoration(
+        hintText: 'Ask anything',
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        contentPadding: EdgeInsets.fromLTRB(10, 10, 10, 8),
+      ),
+    );
+
     final sendStyle = IconButton.styleFrom(
       backgroundColor: colors.secondary,
       foregroundColor: colors.onSecondary,
@@ -523,7 +562,7 @@ class _Composer extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      padding: EdgeInsets.fromLTRB(12, 4, 12, compact ? 6 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
@@ -531,7 +570,7 @@ class _Composer extends StatelessWidget {
           if (attachments.isNotEmpty && preparing == 0 && !state.isBusy)
             suggestions,
           Container(
-            padding: const EdgeInsets.all(6),
+            padding: EdgeInsets.all(compact ? 2 : 6),
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(20),
@@ -541,22 +580,7 @@ class _Composer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (attachments.isNotEmpty || preparing > 0) files,
-                TextField(
-                  controller: input,
-                  focusNode: focus,
-                  minLines: 1,
-                  maxLines: 7,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
-                  decoration: const InputDecoration(
-                    hintText: 'Ask anything',
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.fromLTRB(10, 10, 10, 8),
-                  ),
-                ),
+                if (!compact) field,
                 Row(
                   children: [
                     IconButton(
@@ -572,12 +596,19 @@ class _Composer extends StatelessWidget {
                       ),
                       onPressed: () => showPresetSheet(context),
                     ),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
+                    if (compact) ...[
+                      Expanded(child: field),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 170),
                         child: modelButton,
                       ),
-                    ),
+                    ] else
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: modelButton,
+                        ),
+                      ),
                     const SizedBox(width: 2),
                     if (state.isBusy)
                       IconButton(

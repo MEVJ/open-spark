@@ -77,34 +77,67 @@ class ProviderPage extends StatelessWidget {
   );
 }
 
-class ProviderForm extends StatefulWidget {
+class ProviderForm extends StatelessWidget {
   const ProviderForm({super.key, this.provider, this.onSaved});
 
   final ProviderConfig? provider;
   final VoidCallback? onSaved;
 
   @override
-  State<ProviderForm> createState() => _ProviderFormState();
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return ConnectForm(
+      url: provider?.url ?? '',
+      name: provider?.name ?? '',
+      apiKey: provider == null ? '' : state.apiKeyOf(provider!.id),
+      hint: 'http://192.168.1.10:8000',
+      nameHint: 'My server',
+      note: 'Works with vLLM, Ollama and other OpenAI-compatible servers.',
+      onConnect: (name, url, apiKey) async {
+        await state.saveProvider(
+          id: provider?.id,
+          name: name,
+          url: url,
+          apiKey: apiKey,
+        );
+        onSaved?.call();
+      },
+    );
+  }
 }
 
-class _ProviderFormState extends State<ProviderForm> {
-  late final _url = TextEditingController(text: widget.provider?.url);
-  late final _name = TextEditingController(text: widget.provider?.name);
-  final _key = TextEditingController();
-  bool _hideKey = true;
-  bool _connecting = false;
-  bool _loadedKey = false;
-  String? _error;
+/// Asks for a server's address and key, and shows why connecting failed.
+class ConnectForm extends StatefulWidget {
+  const ConnectForm({
+    super.key,
+    required this.url,
+    required this.name,
+    required this.apiKey,
+    required this.hint,
+    required this.nameHint,
+    required this.note,
+    required this.onConnect,
+  });
+
+  final String url;
+  final String name;
+  final String apiKey;
+  final String hint;
+  final String nameHint;
+  final String note;
+  final Future<void> Function(String name, String url, String apiKey) onConnect;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loadedKey) return;
-    _loadedKey = true;
-    if (widget.provider case final p?) {
-      _key.text = AppScope.of(context).apiKeyOf(p.id);
-    }
-  }
+  State<ConnectForm> createState() => _ConnectFormState();
+}
+
+class _ConnectFormState extends State<ConnectForm> {
+  late final _url = TextEditingController(text: widget.url);
+  late final _name = TextEditingController(text: widget.name);
+  late final _key = TextEditingController(text: widget.apiKey);
+  bool _hideKey = true;
+  bool _connecting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -115,19 +148,13 @@ class _ProviderFormState extends State<ProviderForm> {
   }
 
   Future<void> _connect() async {
-    final state = AppScope.of(context);
     setState(() {
       _connecting = true;
       _error = null;
     });
     String? error;
     try {
-      await state.saveProvider(
-        id: widget.provider?.id,
-        name: _name.text,
-        url: _url.text,
-        apiKey: _key.text,
-      );
+      await widget.onConnect(_name.text, _url.text, _key.text);
     } on ApiException catch (e) {
       error = e.message;
     } on FormatException catch (e) {
@@ -138,7 +165,6 @@ class _ProviderFormState extends State<ProviderForm> {
       _connecting = false;
       _error = error;
     });
-    if (error == null) widget.onSaved?.call();
   }
 
   @override
@@ -153,9 +179,7 @@ class _ProviderFormState extends State<ProviderForm> {
             controller: _url,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: const InputDecoration(
-              hintText: 'http://192.168.1.10:8000',
-            ),
+            decoration: InputDecoration(hintText: widget.hint),
           ),
         ),
         Labeled(
@@ -185,7 +209,7 @@ class _ProviderFormState extends State<ProviderForm> {
           note: 'Optional',
           child: TextField(
             controller: _name,
-            decoration: const InputDecoration(hintText: 'My server'),
+            decoration: InputDecoration(hintText: widget.nameHint),
           ),
         ),
         if (_error case final error?) ...[
@@ -198,7 +222,7 @@ class _ProviderFormState extends State<ProviderForm> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Works with vLLM, Ollama and other OpenAI-compatible servers.',
+          widget.note,
           style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
         ),
       ],

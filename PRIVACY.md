@@ -12,7 +12,8 @@ crash reporting, and the developer receives no data from it.
 - Your chats, attached photos and files, and usage figures such as token
   counts. Chats are deleted after 30 days without activity, and you can delete
   them sooner in the app.
-- The addresses and names of the servers you add, your presets and settings.
+- The addresses and names of the model servers and tool servers you add, the
+  list of tools they offer, your presets and settings.
 - API keys, in your system's protected storage.
 
 Uninstalling the app may leave some of this data behind on Windows, macOS and
@@ -20,10 +21,21 @@ Linux, so delete your chats and servers in the app first.
 
 ## What the app sends, and where
 
-The app connects only to the model servers you add. When you send a message, it
-sends that server the message, earlier messages in the chat, attached photos
+The app connects only to the model servers and tool servers you add. When you
+send a message, it sends the model server the message, earlier messages in the chat, attached photos
 and files, your preset and your API key. Whoever runs the server can read this,
-and their own privacy policy applies. Use `https` or a private network, as
+and their own privacy policy applies.
+
+Tools from tool servers are off until you turn them on. When the model uses
+one, the app sends that tool server what the model wrote for it, which can
+include parts of your chat, and your key for that server. With **Ask first** you
+see this before it is sent. The result goes to your model server. Tools can pass
+data on, for example to a search engine. To suggest tools, the app may also ask
+the model servers you added whether they offer any.
+If you choose **Allow for this reply**, that server's tools are not asked about
+again until the reply ends.
+
+Use `https` or a private network, as
 plain `http` is not encrypted.
 
 If you install the app from a store, the store may collect its own data, such

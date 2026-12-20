@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/mcp_client.dart';
 import '../api/model_card.dart';
 import '../api/openai_client.dart';
 import '../api/thinking.dart';
@@ -12,6 +13,16 @@ import '../net/allowed_hosts.dart';
 import '../tools/tools.dart';
 import 'database.dart';
 import 'models.dart';
+
+/// A tool call that waits for the user's answer.
+class ToolRequest {
+  ToolRequest(this.server, this.tool, this.arguments);
+
+  final ToolServer server;
+  final McpTool tool;
+  final Json arguments;
+  final _answer = Completer<bool>();
+}
 
 /// Everything the screens show. One reply is generated at a time.
 class AppState extends ChangeNotifier {
@@ -30,6 +41,7 @@ class AppState extends ChangeNotifier {
   );
 
   List<ProviderConfig> providers = [];
+  List<ToolServer> toolServers = [];
   List<Preset> presets = [];
   List<Chat> chats = [];
   Chat? current;
@@ -47,7 +59,20 @@ class AppState extends ChangeNotifier {
   /// Stops a confused model from calling tools forever.
   static const _maxToolRounds = 8;
 
-  bool toolsEnabled = true;
+  /// Whether the calculator and clock may be used.
+  bool builtInToolsOn = false;
+
+  /// Why a tool server can't be reached, by its id.
+  final Map<String, String> toolErrors = {};
+
+  /// Shown until the user answers it or stops the reply.
+  ToolRequest? toolRequest;
+
+  /// Tool servers the user trusts until the current reply ends.
+  final Set<String> _allowedForReply = {};
+
+  /// The tool at work now.
+  String? activeTool;
   ThemeMode themeMode = ThemeMode.system;
 
   Chat? _running;
@@ -82,10 +107,11 @@ class AppState extends ChangeNotifier {
     ];
     providers = await list('providers', ProviderConfig.fromJson);
     presets = await list('presets', Preset.fromJson);
+    toolServers = await list('tool_servers', ToolServer.fromJson);
     _selection = Selection.fromJson(
       (jsonDecode(await _db.setting('selection') ?? '{}') as Map).cast(),
     );
-    toolsEnabled = await _db.setting('tools') != 'off';
+    builtInToolsOn = await _db.setting('tools') == 'on';
     themeMode =
         ThemeMode.values.asNameMap()[await _db.setting('theme')] ??
         ThemeMode.system;
@@ -96,20 +122,27 @@ class AppState extends ChangeNotifier {
     }
     await _db.deleteExpired();
     chats = await _db.chats();
-    for (final p in providers) {
+    for (final id in [
+      for (final p in providers) p.id,
+      for (final s in toolServers) s.id,
+    ]) {
       try {
-        final key = await _secure.read(key: 'key_${p.id}');
-        if (key != null) _keys[p.id] = key;
+        final key = await _secure.read(key: 'key_$id');
+        if (key != null) _keys[id] = key;
       } on PlatformException {
         // Without its key the server shows an error, and it can be re-entered.
       }
     }
     _allowHosts();
     unawaited(refreshModels());
+    for (final s in toolServers) {
+      if (s.toolsOn > 0) unawaited(refreshTools(s.id));
+    }
   }
 
   void _allowHosts() => AllowedHosts.replaceAll([
     for (final p in providers) ServerConfig.parseBaseUrl(p.url),
+    for (final s in toolServers) Uri.parse(s.url),
   ]);
 
   Future<void> _saveProviders() => _db.putSetting(
@@ -140,7 +173,34 @@ class AppState extends ChangeNotifier {
 
   // Providers ---------------------------------------------------------------
 
-  String apiKeyOf(String providerId) => _keys[providerId] ?? '';
+  /// The key of a model server or tool server.
+  String apiKeyOf(String id) => _keys[id] ?? '';
+
+  Future<void> _putKey(String id, String key) async {
+    try {
+      if (key.isNotEmpty) {
+        await _secure.write(key: 'key_$id', value: key);
+      } else if (_keys.containsKey(id)) {
+        await _secure.delete(key: 'key_$id');
+      }
+    } on PlatformException {
+      // Happens on Linux desktops without a keyring.
+      throw const ApiException(
+        "The API key couldn't be saved. Check that your system's password "
+        'storage is on and unlocked.',
+      );
+    }
+    key.isEmpty ? _keys.remove(id) : _keys[id] = key;
+  }
+
+  Future<void> _dropKey(String id) async {
+    if (_keys.remove(id) == null) return;
+    try {
+      await _secure.delete(key: 'key_$id');
+    } on PlatformException {
+      // The server still has to go, even if the password storage is locked.
+    }
+  }
 
   OpenAiClient _client(ProviderConfig p) => OpenAiClient(
     ServerConfig(
@@ -170,21 +230,7 @@ class AppState extends ChangeNotifier {
       name: name.trim().isEmpty ? uri.authority : name.trim(),
       url: uri.toString(),
     );
-    final key = apiKey.trim();
-    try {
-      if (key.isNotEmpty) {
-        await _secure.write(key: 'key_${provider.id}', value: key);
-      } else if (_keys.containsKey(provider.id)) {
-        await _secure.delete(key: 'key_${provider.id}');
-      }
-    } on PlatformException {
-      // Happens on Linux desktops without a keyring.
-      throw const ApiException(
-        "The API key couldn't be saved. Check that your system's password "
-        'storage is on and unlocked.',
-      );
-    }
-    key.isEmpty ? _keys.remove(provider.id) : _keys[provider.id] = key;
+    await _putKey(provider.id, apiKey.trim());
     final index = providers.indexWhere((p) => p.id == provider.id);
     index < 0 ? providers.add(provider) : providers[index] = provider;
     await _saveProviders();
@@ -200,13 +246,7 @@ class AppState extends ChangeNotifier {
     modelErrors.remove(provider.id);
     _cards.removeWhere((key, _) => key.startsWith('${provider.id}|'));
     await _saveCards();
-    if (_keys.remove(provider.id) != null) {
-      try {
-        await _secure.delete(key: 'key_${provider.id}');
-      } on PlatformException {
-        // The server still has to go, even if the password storage is locked.
-      }
-    }
+    await _dropKey(provider.id);
     await _saveProviders();
     _allowHosts();
     if (_selection.providerId == provider.id) _selection = const Selection();
@@ -279,6 +319,197 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // Tool servers ------------------------------------------------------------
+
+  ToolServer? toolServer(String? id) =>
+      toolServers.where((s) => s.id == id).firstOrNull;
+
+  Future<void> _putToolServer(ToolServer server) async {
+    final index = toolServers.indexWhere((s) => s.id == server.id);
+    index < 0 ? toolServers.add(server) : toolServers[index] = server;
+    await _saveToolServers();
+    notifyListeners();
+  }
+
+  Future<void> _saveToolServers() =>
+      _db.putSetting('tool_servers', jsonEncode(toolServers));
+
+  /// Connects and reads the server's own name and tools before saving. All new
+  /// tools are off.
+  Future<ToolServer> saveToolServer({
+    String? id,
+    required String name,
+    required String url,
+    required String apiKey,
+  }) async {
+    final urls = McpClient.candidates(url);
+    final (client, tools) = await AllowedHosts.whileTesting(
+      urls.first,
+      () => McpClient.discover(urls, token: apiKey.trim()),
+    );
+    unawaited(client.close());
+
+    final address = client.url.toString();
+    final old = toolServer(id);
+    final label = name.trim().isNotEmpty ? name.trim() : client.serverName;
+    final server = ToolServer(
+      id: id ?? newId(),
+      name: label.isEmpty ? client.url.authority : label,
+      url: address,
+      // Another address may be another server, which the user hasn't trusted.
+      tools: old?.url == address ? old!.tools : const [],
+      access: old?.url == address ? old!.access : const {},
+    ).withTools(tools);
+    await _putKey(server.id, apiKey.trim());
+    toolErrors.remove(server.id);
+    await _putToolServer(server);
+    _allowHosts();
+    return server;
+  }
+
+  /// Looks for tools on the model servers, since some offer both.
+  Future<List<ToolServer>> findToolServers() async {
+    final found = await Future.wait([
+      for (final p in [...providers])
+        () async {
+          final base = ServerConfig.parseBaseUrl(p.url);
+          final known = toolServers.any(
+            (s) => Uri.parse(s.url).authority == base.authority,
+          );
+          if (known) return null;
+          try {
+            final (client, tools) = await McpClient.discover([
+              base.replace(path: '/mcp'),
+              base.replace(path: '/mcp/'),
+            ], token: _keys[p.id]);
+            unawaited(client.close());
+            return ToolServer(
+              id: p.id,
+              name: client.serverName.isEmpty ? p.name : client.serverName,
+              url: client.url.toString(),
+              tools: tools,
+            );
+          } on ApiException {
+            return null;
+          }
+        }(),
+    ]);
+    return [
+      for (final server in found)
+        if (server != null && server.tools.isNotEmpty) server,
+    ];
+  }
+
+  Future<void> refreshTools(String id) async {
+    final server = toolServer(id);
+    if (server == null) return;
+    final client = McpClient(Uri.parse(server.url), token: _keys[id]);
+    try {
+      final tools = await client.listTools();
+      // It may have been edited or deleted meanwhile.
+      final now = toolServer(id);
+      if (now == null || now.url != server.url) return;
+      toolErrors.remove(id);
+      await _putToolServer(now.withTools(tools));
+    } on ApiException catch (e) {
+      if (toolServer(id) == null) return;
+      toolErrors[id] = e.message;
+      notifyListeners();
+    } finally {
+      unawaited(client.close());
+    }
+  }
+
+  /// Sets one tool, or all of the server's tools.
+  Future<void> setToolAccess(
+    String id,
+    ToolAccess value, [
+    McpTool? tool,
+  ]) async {
+    final server = toolServer(id);
+    if (server == null) return;
+    _withoutTools.clear();
+    await _putToolServer(
+      server.withAccess({
+        ...server.access,
+        for (final t in tool == null ? server.tools : [tool]) t.name: value,
+      }),
+    );
+  }
+
+  Future<void> deleteToolServer(String id) async {
+    if (toolRequest?.server.id == id) answerTool(false);
+    toolServers.removeWhere((s) => s.id == id);
+    toolErrors.remove(id);
+    await _dropKey(id);
+    await _saveToolServers();
+    _allowHosts();
+    notifyListeners();
+  }
+
+  /// Answers the waiting [toolRequest]. [forReply] also allows the server's
+  /// other tools that ask first, until this reply ends.
+  void answerTool(bool allow, {bool forReply = false}) {
+    final request = toolRequest;
+    if (request == null) return;
+    if (allow && forReply) _allowedForReply.add(request.server.id);
+    toolRequest = null;
+    request._answer.complete(allow);
+    notifyListeners();
+  }
+
+  /// Runs a tool for the model. Every problem comes back as text, so the model
+  /// can correct itself or explain it.
+  Future<String> _useTool(
+    ToolCall call,
+    (ToolServer, McpTool) target,
+    Map<String, McpClient> clients,
+    CancelToken cancel,
+  ) async {
+    final (offered, tool) = target;
+    // The user may have changed it while the model was writing.
+    final server = toolServer(offered.id);
+    final access = server?.accessOf(tool) ?? ToolAccess.off;
+    if (server == null || access == ToolAccess.off) {
+      return 'Error: the user turned this tool off.';
+    }
+    final Json arguments;
+    try {
+      final text = call.arguments.trim();
+      arguments = (jsonDecode(text.isEmpty ? '{}' : text) as Map).cast();
+    } on Object {
+      return 'Error: arguments must be a JSON object.';
+    }
+    if (access == ToolAccess.ask && !_allowedForReply.contains(server.id)) {
+      final request = toolRequest = ToolRequest(server, tool, arguments);
+      notifyListeners();
+      final allowed = await Future.any([
+        request._answer.future,
+        cancel.whenCancelled.then((_) => false),
+      ]);
+      if (identical(toolRequest, request)) toolRequest = null;
+      notifyListeners();
+      if (!allowed) {
+        return "Error: the user didn't allow this call. Don't repeat it unless "
+            'they ask.';
+      }
+    }
+    activeTool = tool.label;
+    notifyListeners();
+    try {
+      final client = clients[server.id] ??= McpClient(
+        Uri.parse(server.url),
+        token: _keys[server.id],
+      );
+      return await client.callTool(tool, arguments, cancel: cancel);
+    } on ApiException catch (e) {
+      return 'Error: ${e.message}';
+    } finally {
+      activeTool = null;
+      notifyListeners();
+    }
+  }
+
   // Choosing a model, effort or preset --------------------------------------
 
   void setThemeMode(ThemeMode value) {
@@ -287,8 +518,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setToolsEnabled(bool value) {
-    toolsEnabled = value;
+  void setBuiltInTools(bool value) {
+    builtInToolsOn = value;
     _withoutTools.clear();
     _db.putSetting('tools', value ? 'on' : 'off');
     notifyListeners();
@@ -296,6 +527,7 @@ class AppState extends ChangeNotifier {
 
   /// Whether the server refused tools for the chosen model.
   bool get toolsUnsupported =>
+      (builtInToolsOn || toolServers.any((s) => s.toolsOn > 0)) &&
       _withoutTools.contains('${_selection.providerId}|${_selection.model}');
 
   void select(Selection value) {
@@ -469,18 +701,21 @@ class AppState extends ChangeNotifier {
     }
 
     _running = chat;
+    _allowedForReply.clear();
     final cancel = _cancel = CancelToken();
     notifyListeners();
 
     final client = _client(provider);
     final clock = Stopwatch()..start();
+    final toolClients = <String, McpClient>{};
     var lastSaved = 0;
     int? firstTokenMs, promptTokens, completionTokens;
     try {
       final toolKey = '${provider.id}|$model';
       for (var round = 0; ; round++) {
+        final fromServers = toolsTurnedOn(toolServers);
         final offerTools =
-            toolsEnabled &&
+            (builtInToolsOn || fromServers.isNotEmpty) &&
             round < _maxToolRounds &&
             !_withoutTools.contains(toolKey);
         final calls = <int, ToolCall>{};
@@ -490,8 +725,12 @@ class AppState extends ChangeNotifier {
             model: model,
             messages: history,
             tools: [
-              if (offerTools)
+              if (offerTools && builtInToolsOn)
                 for (final tool in builtInTools) tool.toJson(),
+              if (offerTools)
+                for (final MapEntry(:key, value: (server, tool))
+                    in fromServers.entries)
+                  describeTool(key, server, tool),
             ],
             options: ChatOptions(
               temperature: preset?.temperature,
@@ -566,17 +805,33 @@ class AppState extends ChangeNotifier {
         reply
           ..reasoning += parts.thinking
           ..text = reply.text.substring(0, textBefore) + parts.answer;
+        // Waiting for a tool or the user says nothing about the model's speed.
+        clock.stop();
         for (final call in made) {
-          final result = runTool(call.name, call.arguments);
-          reply.tools.add(ToolStep(call.name, call.arguments, result));
+          if (cancel.isCancelled) break;
+          final target = fromServers[call.name];
+          final isBuiltIn = builtInTools.any((t) => t.name == call.name);
+          final result = target != null
+              ? await _useTool(call, target, toolClients, cancel)
+              : isBuiltIn && !builtInToolsOn
+              ? 'Error: there is no tool called "${call.name}".'
+              : runTool(call.name, call.arguments);
+          reply.tools.add(
+            ToolStep(target?.$2.label ?? call.name, call.arguments, result),
+          );
           history.add(ApiMessage('tool', result, toolCallId: call.id));
+          notifyListeners();
         }
-        notifyListeners();
+        clock.start();
+        if (cancel.isCancelled) break;
       }
     } on ApiException catch (e) {
       reply.error = e.message;
     } finally {
       client.close();
+      for (final c in toolClients.values) {
+        unawaited(c.close());
+      }
       _running = null;
       _cancel = null;
       notifyListeners();

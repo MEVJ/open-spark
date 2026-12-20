@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import '../api/mcp_client.dart';
+import '../data/models.dart';
 import 'calculator.dart';
 
-/// Something the model can ask the app to do. Tools run on the device and
+/// Something the model can ask the app to do. These tools run on the device and
 /// must not use the network.
 class Tool {
   const Tool({
@@ -94,3 +96,41 @@ String runTool(String name, String arguments) {
     return 'Error: ${e.message}';
   }
 }
+
+/// The tools that are on, by the name the model uses. Servers may use the same
+/// name twice, or one that model servers refuse.
+Map<String, (ToolServer, McpTool)> toolsTurnedOn(List<ToolServer> servers) {
+  final result = <String, (ToolServer, McpTool)>{};
+  for (final server in servers) {
+    for (final tool in server.tools) {
+      if (server.accessOf(tool) == ToolAccess.off) continue;
+      var base = tool.name.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');
+      if (base.length > 60) base = base.substring(0, 60);
+      var name = base;
+      for (
+        var i = 2;
+        result.containsKey(name) || builtInTools.any((t) => t.name == name);
+        i++
+      ) {
+        name = '${base}_$i';
+      }
+      result[name] = (server, tool);
+    }
+  }
+  return result;
+}
+
+/// Describes a server's tool to the model.
+Map<String, Object?> describeTool(String name, ToolServer server, McpTool t) =>
+    {
+      'type': 'function',
+      'function': {
+        'name': name,
+        'description': [
+          if (t.title.isNotEmpty) t.title,
+          if (t.description.isNotEmpty) t.description,
+          'From ${server.name}.',
+        ].join('\n'),
+        'parameters': t.inputSchema,
+      },
+    };
