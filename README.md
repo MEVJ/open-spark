@@ -47,7 +47,12 @@ line.
 - One picker for model and thinking effort. The app asks vLLM which effort
   levels each model accepts and offers only those
 - Presets with instructions, temperature and an optional fixed model
-- Tool calling, with a calculator and date and time that run on the phone
+
+**Tools**
+- Connects to [MCP](https://modelcontextprotocol.io) servers and gateways that
+  have a web address. Enter the address and the app finds the tools
+- Every tool is off at first. Set each one to **Ask first** or **Always**
+- A calculator and the date and time, which run on your device
 
 **Files**
 - Photos, PDFs, Word and text files
@@ -62,7 +67,7 @@ line.
 See the [privacy policy](PRIVACY.md). In short:
 
 - No analytics, accounts or crash reporting.
-- The app connects only to servers you add.
+- The app connects only to model servers and tool servers you add.
   [`network_guard_io.dart`](lib/src/net/network_guard_io.dart) refuses every
   other host for requests made from Dart code, including by packages.
 - Images in replies are not loaded, and links are copied, not opened.
@@ -90,6 +95,22 @@ There is no ready-made download yet, so you need to build the app yourself:
 You can leave out `/v1`, as the app adds it when the address has no path.
 
 Add more servers in **Settings → Servers**.
+
+### Tools
+
+1. Open **Settings → Tools → Add tool server**.
+2. Pick one found on your model servers, or enter an address such as
+   `http://192.168.1.10:3000`. Add a key if the server needs one.
+3. Set the tools you want to **Ask first** or **Always**.
+
+The app uses MCP's Streamable HTTP transport, version 2026-07-28, and also works
+with servers back to version 2025-03-26. Servers that only run as a local
+program or need you to sign in with a browser are not supported. The model
+server needs tool calling turned on, see below.
+
+Only use tool servers you trust. A web page or file that a tool reads can
+contain text that misleads the model, so keep tools that change or send things
+on **Ask first**.
 
 ### vLLM flags
 
@@ -169,7 +190,7 @@ app's data on that device, so don't run it on a phone you chat with.
 
 | Folder | Contents |
 |---|---|
-| `lib/src/api` | Server client, streaming and effort detection |
+| `lib/src/api` | Model and MCP clients, streaming and effort detection |
 | `lib/src/data` | App state, SQLite and attachments |
 | `lib/src/net` | The guard that blocks other hosts |
 | `lib/src/tools` | Tools that run on the phone |

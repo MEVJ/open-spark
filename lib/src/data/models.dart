@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../api/mcp_client.dart';
 import '../api/model_card.dart';
 
 typedef Json = Map<String, Object?>;
@@ -25,6 +26,81 @@ class ProviderConfig {
     id: j['id'] as String,
     name: j['name'] as String,
     url: j['url'] as String,
+  );
+}
+
+/// Whether the model may use a tool.
+enum ToolAccess {
+  off('Off'),
+  ask('Ask first'),
+  always('Always');
+
+  const ToolAccess(this.label);
+
+  final String label;
+}
+
+/// An MCP server with tools. Its key is kept in the phone's secure storage.
+class ToolServer {
+  const ToolServer({
+    required this.id,
+    required this.name,
+    required this.url,
+    this.tools = const [],
+    this.access = const {},
+  });
+
+  final String id;
+  final String name;
+  final String url;
+
+  /// What the server offered last time.
+  final List<McpTool> tools;
+
+  /// By tool name. Tools that are missing here are off.
+  final Map<String, ToolAccess> access;
+
+  ToolAccess accessOf(McpTool tool) => access[tool.name] ?? ToolAccess.off;
+
+  int get toolsOn => tools.where((t) => accessOf(t) != ToolAccess.off).length;
+
+  ToolServer withAccess(Map<String, ToolAccess> access) =>
+      ToolServer(id: id, name: name, url: url, tools: tools, access: access);
+
+  /// Takes over a new list of tools. New ones start off, and one that changed
+  /// has to ask again, because the user agreed to something else.
+  ToolServer withTools(List<McpTool> found) {
+    final known = {for (final t in tools) t.name: jsonEncode(t)};
+    return ToolServer(
+      id: id,
+      name: name,
+      url: url,
+      tools: found,
+      access: {
+        for (final t in found)
+          if (access[t.name] case final value? when value != ToolAccess.off)
+            t.name: known[t.name] == jsonEncode(t) ? value : ToolAccess.ask,
+      },
+    );
+  }
+
+  Json toJson() => {
+    'id': id,
+    'name': name,
+    'url': url,
+    'tools': tools,
+    'access': access.map((tool, value) => MapEntry(tool, value.name)),
+  };
+
+  factory ToolServer.fromJson(Json j) => ToolServer(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    url: j['url'] as String,
+    tools: [for (final t in j['tools'] as List) ?McpTool.parse(t)],
+    access: {
+      for (final MapEntry(:key, :value) in (j['access'] as Map).entries)
+        key as String: ToolAccess.values.asNameMap()[value] ?? ToolAccess.off,
+    },
   );
 }
 

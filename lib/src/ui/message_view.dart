@@ -131,7 +131,29 @@ class AssistantMessage extends StatelessWidget {
               elapsedMs: message.thinkingMs,
             ),
           for (final step in message.tools) _ToolStepView(step),
-          if (isGenerating && answer.isEmpty && thinking.isEmpty)
+          if (state.activeTool case final tool? when isGenerating)
+            Padding(
+              padding: const EdgeInsets.only(left: 12, bottom: 10),
+              child: Row(
+                spacing: 10,
+                children: [
+                  const _Spinner(),
+                  Expanded(
+                    child: Text(
+                      'Using $tool…',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (isGenerating &&
+              answer.isEmpty &&
+              thinking.isEmpty &&
+              state.toolRequest == null)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: _Spinner(),
@@ -275,30 +297,60 @@ class _ThinkingBoxState extends State<ThinkingBox> {
   }
 }
 
-class _ToolStepView extends StatelessWidget {
+/// What a tool returned. Tap to see all of it and what was sent.
+class _ToolStepView extends StatefulWidget {
   const _ToolStepView(this.step);
 
   final ToolStep step;
 
   @override
+  State<_ToolStepView> createState() => _ToolStepViewState();
+}
+
+class _ToolStepViewState extends State<_ToolStepView> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
+    final step = widget.step;
     final grey = Theme.of(context).colorScheme.onSurfaceVariant;
+    final style = TextStyle(fontSize: 14, color: grey);
     final tool = builtInTools.where((t) => t.name == step.name).firstOrNull;
+    final label = tool?.label ?? step.name;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10, left: 12),
-      child: Row(
-        children: [
-          Icon(Icons.build_outlined, size: 17, color: grey),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '${tool?.label ?? step.name}: ${step.result}',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 14, color: grey),
-            ),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(Icons.build_outlined, size: 17, color: grey),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _open
+                    ? SelectionArea(
+                        child: Text(
+                          '$label\n\nSent: ${step.arguments}\n\n'
+                          'Received: ${step.result}',
+                          style: style,
+                        ),
+                      )
+                    : Text(
+                        '$label: ${step.result}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: style,
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

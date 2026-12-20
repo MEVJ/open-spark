@@ -12,6 +12,7 @@ import 'history_drawer.dart';
 import 'message_view.dart';
 import 'model_sheet.dart';
 import 'presets.dart';
+import 'tool_servers.dart';
 import 'widgets.dart';
 
 class ChatPage extends StatefulWidget {
@@ -257,6 +258,8 @@ class _ChatPageState extends State<ChatPage> {
                       reverse: true,
                       child: Column(
                         children: [
+                          if (state.toolRequest case final request?)
+                            ToolRequestCard(request),
                           if (_editing != null)
                             Padding(
                               padding: const EdgeInsets.only(

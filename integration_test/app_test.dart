@@ -12,6 +12,7 @@ import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
+import 'package:open_spark/src/ui/settings_page.dart';
 
 /// Runs the real app against a stand-in model server. It needs an app without
 /// saved servers. On phones it removes the app and its data when it ends.
@@ -70,7 +71,8 @@ void main() {
 
   testWidgets('connects, chats and switches chats', (tester) async {
     final requests = <Map<String, Object?>>[];
-    final server = await _startServer(requests);
+    final toolCalls = <Object?>[];
+    final server = await _startServer(requests, toolCalls);
     addTearDown(() => server.close(force: true));
 
     await app.main();
@@ -143,8 +145,63 @@ void main() {
     expect(find.text('Settings'), isDesktop ? findsOneWidget : findsNothing);
     expect(tester.takeException(), isNull);
     await _hold(tester);
+    await _screenshot(tester, 'chat');
+
+    // Finds the tools, which are off, turns one on and approves a request.
+    expect(requests.any((r) => r.containsKey('tools')), isFalse);
+    if (!isDesktop) {
+      await tester.tap(find.byIcon(Icons.menu));
+      await _waitFor(tester, find.text('Settings'));
+    }
+    await tester.tap(find.text('Settings'));
+    await _waitFor(tester, find.byType(SettingsPage));
+    await tester.scrollUntilVisible(
+      find.text('Add tool server'),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.text('Add tool server'));
+    await _waitFor(tester, find.text('Demo tools'));
+    await _screenshot(tester, 'tools-found');
+    await tester.tap(find.text('Demo tools'));
+    await _waitFor(tester, find.text('Look up'));
+    expect(state.toolServers.single.toolsOn, 0);
+    await _screenshot(tester, 'tools');
+    await tester.tap(find.text('Off').last);
+    await _waitFor(tester, find.text('Ask first'));
+    await tester.tap(find.text('Ask first').last);
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.toolServers.single.toolsOn, 1);
+    for (var i = 0; i < 2; i++) {
+      await tester.pageBack();
+      await _hold(tester, const Duration(seconds: 1));
+    }
+    await tester.enterText(find.byType(EditableText).last, 'use the tool');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    expect(toolCalls, isEmpty, reason: 'nothing is sent before the answer');
+    await _hold(tester);
+    await _screenshot(tester, 'tool-request');
+    await tester.tap(find.text('Allow once'));
+    await _waitFor(
+      tester,
+      find.textContaining('You said: found cats', findRichText: true),
+    );
+    expect(toolCalls, [
+      {'query': 'cats'},
+    ]);
+    expect(tester.takeException(), isNull);
+    await _hold(tester);
+    await _screenshot(tester, 'tool-answer');
+
     if (isDesktop) {
-      await _screenshot(tester, 'chat');
       state.setThemeMode(ThemeMode.dark);
       await _hold(tester, const Duration(seconds: 1));
       await _screenshot(tester, 'chat-dark');
@@ -206,7 +263,11 @@ Future<void> _hold(
   }
 }
 
-Future<HttpServer> _startServer(List<Map<String, Object?>> requests) async {
+/// A model server that also offers one tool.
+Future<HttpServer> _startServer(
+  List<Map<String, Object?>> requests,
+  List<Object?> toolCalls,
+) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((request) async {
     final body = await utf8.decodeStream(request);
@@ -222,6 +283,48 @@ Future<HttpServer> _startServer(List<Map<String, Object?>> requests) async {
           ],
         }),
       );
+    } else if (request.uri.path == '/mcp') {
+      final json = jsonDecode(body) as Map;
+      final params = json['params'] as Map;
+      if (json['method'] == 'tools/call') toolCalls.add(params['arguments']);
+      response.headers.contentType = ContentType.json;
+      response.write(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': json['id'],
+          'result': switch (json['method']) {
+            'server/discover' => {
+              'supportedVersions': ['2026-07-28'],
+              '_meta': {
+                'io.modelcontextprotocol/serverInfo': {'name': 'Demo tools'},
+              },
+            },
+            'tools/list' => {
+              'tools': [
+                {
+                  'name': 'look_up',
+                  'title': 'Look up',
+                  'description': 'Finds facts about a subject.',
+                  'inputSchema': {
+                    'type': 'object',
+                    'properties': {
+                      'query': {'type': 'string'},
+                    },
+                  },
+                },
+              ],
+            },
+            _ => {
+              'content': [
+                {
+                  'type': 'text',
+                  'text': 'found ${(params['arguments'] as Map)['query']}',
+                },
+              ],
+            },
+          },
+        }),
+      );
     } else if (request.uri.path == '/v1/chat/completions') {
       final json = jsonDecode(body) as Map<String, Object?>;
       requests.add(json);
@@ -231,10 +334,27 @@ Future<HttpServer> _startServer(List<Map<String, Object?>> requests) async {
           ? content
           : (content as List).firstWhere((p) => p['type'] == 'text')['text'];
       response.headers.set('content-type', 'text/event-stream');
+      final tools = json['tools'] as List?;
+      final wantsTool = tools != null && text == 'use the tool';
       for (final delta in [
-        {'reasoning_content': 'Thinking it over.'},
-        {'content': 'You said: '},
-        {'content': '$text'},
+        if (wantsTool)
+          {
+            'tool_calls': [
+              {
+                'index': 0,
+                'id': 'call_1',
+                'function': {
+                  'name': ((tools.single as Map)['function'] as Map)['name'],
+                  'arguments': '{"query":"cats"}',
+                },
+              },
+            ],
+          }
+        else ...[
+          {'reasoning_content': 'Thinking it over.'},
+          {'content': 'You said: '},
+          {'content': '$text'},
+        ],
       ]) {
         response.write(
           'data: ${jsonEncode({

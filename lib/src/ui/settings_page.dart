@@ -6,6 +6,7 @@ import '../data/models.dart';
 import 'app.dart';
 import 'presets.dart';
 import 'provider_form.dart';
+import 'tool_servers.dart';
 import 'widgets.dart';
 
 const _reportUrl = 'https://github.com/MEVJ/open-spark/issues';
@@ -95,16 +96,40 @@ class SettingsPage extends StatelessWidget {
           Section(
             title: 'Tools',
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.build_outlined),
-                title: const Text('Let models use tools'),
-                subtitle: Text(
-                  state.toolsEnabled && state.toolsUnsupported
-                      ? "The current model's server has tool calling turned off."
-                      : 'Calculator, date and time. They run on this device.',
+              if (state.toolsUnsupported)
+                const ListTile(
+                  leading: Icon(Icons.info_outline_rounded),
+                  title: Text(
+                    "The current model's server doesn't accept tools. Tool "
+                    'calling may be turned off there.',
+                  ),
                 ),
-                value: state.toolsEnabled,
-                onChanged: state.setToolsEnabled,
+              SwitchListTile(
+                secondary: const Icon(Icons.calculate_outlined),
+                title: const Text('Calculator, date and time'),
+                subtitle: const Text('They run on this device.'),
+                value: state.builtInToolsOn,
+                onChanged: state.setBuiltInTools,
+              ),
+              for (final server in state.toolServers)
+                ListTile(
+                  leading: Icon(
+                    state.toolErrors.containsKey(server.id)
+                        ? Icons.cloud_off_outlined
+                        : Icons.build_outlined,
+                  ),
+                  title: Text(server.name),
+                  subtitle: Text(
+                    state.toolErrors[server.id] ?? toolServerStatus(server),
+                  ),
+                  trailing: arrow,
+                  onTap: () => open(ToolServerPage(id: server.id)),
+                ),
+              ListTile(
+                leading: const Icon(Icons.add_rounded),
+                title: const Text('Add tool server'),
+                subtitle: const Text('Web search, files and more, through MCP'),
+                onTap: () => open(const ToolServerPage()),
               ),
             ],
           ),
