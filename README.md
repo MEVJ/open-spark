@@ -5,9 +5,11 @@
 ![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
 
 A clean, private chat app for Android and iPhone that talks to AI models you
-run yourself. Give it your server's address and start chatting. It works with
-[vLLM](https://docs.vllm.ai) and is built for any server that offers the OpenAI
-Chat Completions API, such as Ollama.
+run yourself. Give it your server's address and start chatting.
+
+It works with any server that offers an **OpenAI-compatible API**: vLLM, Ollama,
+LM Studio, llama.cpp, SGLang, Unsloth Studio and others.
+[See how to connect yours](#servers).
 
 | | Chat and code | Models and effort | Photos and files |
 |---|:---:|:---:|:---:|
@@ -27,8 +29,9 @@ Chat Completions API, such as Ollama.
 On computers the side menu stays open, Enter sends and Shift+Enter starts a new
 line.
 
-> **Early development.** Used so far with two vLLM servers. Ollama and other
-> servers are untested.
+> **Early development.** Tried so far with vLLM and Ollama. The other servers
+> use the same API, but nobody has reported on them yet. Please
+> [tell us](https://github.com/MEVJ/open-spark/issues) how yours works.
 
 **Contents:** [Features](#features) · [Privacy](#privacy) ·
 [Install](#install) · [Connect a server](#connect-a-server) ·
@@ -51,8 +54,9 @@ line.
 
 **Models**
 - Several servers side by side, each with a URL and an optional API key
-- One picker for model and thinking effort. The app asks vLLM which effort
-  levels each model accepts and offers only those
+- One picker for model and thinking effort. The app finds out which
+  effort levels a model accepts and offers only those. vLLM can be asked. On
+  other servers the app goes by the model's name, so it may offer no choice
 - Presets with instructions, temperature and an optional fixed model
 
 **Tools**
@@ -115,26 +119,42 @@ Add more servers in **Settings → Servers**.
 The app uses MCP's Streamable HTTP transport, version 2026-07-28, and also works
 with servers back to version 2025-03-26. Servers that only run as a local
 program or need you to sign in with a browser are not supported. The model
-server needs tool calling turned on, see below.
+server may need tool calling turned on, see [Servers](#servers).
 
 Only use tool servers you trust. A web page or file that a tool reads can
 contain text that misleads the model, so keep tools that change or send things
 on **Ask first**.
 
-### vLLM flags
+### Servers
 
-```sh
-vllm serve <model> \
-  --host 0.0.0.0 \
-  --api-key <key> \
-  --enable-auto-tool-choice --tool-call-parser <parser> \
-  --reasoning-parser <parser>
-```
+The app needs two standard addresses: `/v1/models` and `/v1/chat/completions`.
+Your server also has to accept connections from other devices, which many don't
+at first.
 
-- The tool flags turn on tool calling. Without them the app carries on
-  without tools.
-- `--reasoning-parser` is for models that think. Inline `<think>` tags also
-  work without it.
+| Server | Usual port | Open it to your network |
+|---|---|---|
+| [vLLM](https://docs.vllm.ai) | 8000 | `--host 0.0.0.0` |
+| [Ollama](https://docs.ollama.com) | 11434 | Set `OLLAMA_HOST=0.0.0.0` |
+| [LM Studio](https://lmstudio.ai/docs/developer/core/server/serve-on-network) | 1234 | Turn on **Serve on Local Network** |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) | 9931, 8080 in older versions | `llama-server --host 0.0.0.0` |
+| [SGLang](https://docs.sglang.ai) | 30000 | `--host 0.0.0.0` |
+| [Unsloth Studio](https://unsloth.ai/docs/basics/api) | 8888 or 8000 | `unsloth run -H 0.0.0.0 --disable-tools` |
+
+Set an API key if your server supports one, and don't open it to the internet.
+Unsloth's own tools can run code on that computer, which is why they are turned
+off above.
+
+Photos, thinking and tools depend on the model and on how the server is set up.
+Without them, normal chat still works. Some servers need extra options for tools
+and thinking:
+
+- **vLLM:** `--enable-auto-tool-choice --tool-call-parser <parser>` for tools and
+  `--reasoning-parser <parser>` for thinking.
+- **SGLang:** `--tool-call-parser <parser>` and `--reasoning-parser <parser>`.
+- **llama.cpp:** nothing now. Older versions need `--jinja` for tools.
+
+The right parser depends on the model, so check the server's documentation.
+Thinking inside `<think>` tags works without any option.
 
 ## Build
 
