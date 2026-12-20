@@ -2,13 +2,13 @@
 
 [![Build](https://github.com/MEVJ/open-spark/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/open-spark/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
-![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
+![Platforms: Android, iOS, Windows, macOS and Linux](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-0F766E.svg)
 
 A private chat app for your own AI models. Works with any OpenAI-compatible
 server.
 
-Enter your server's address and start chatting, on Android, iPhone and
-computers. [How to connect a server](#connect-a-server).
+Enter your server's address and start chatting, on Android, iPhone, Windows,
+macOS and Linux. [How to connect a server](#connect-a-server).
 
 | | Chat and code | Models and effort | Photos and files |
 |---|:---:|:---:|:---:|
@@ -48,7 +48,7 @@ line.
 - Share a chat as Markdown, and on Android share text, photos and files from
   other apps into a new chat
 - App lock with your face, fingerprint or device code (not on Linux)
-- Light and dark themes that follow the phone unless you choose
+- Light and dark themes that follow the device unless you choose
 
 **Models**
 - Several servers side by side, each with a URL and an optional API key
@@ -67,7 +67,7 @@ line.
 **Files**
 - Photos, PDFs, Word and text files
 - PDF pages are sent as images, up to 30 pages, so photos and PDFs need a
-  model that accepts images. Text is read from Word files on the phone
+  model that accepts images. Text is read from Word files on the device
 
 **Usage**
 - Tokens, speed and waiting time for each model
@@ -82,9 +82,9 @@ See the [privacy policy](PRIVACY.md). In short:
   other host for requests made from Dart code, including by packages.
 - Images in replies are not loaded. Links show their address first and open in
   your browser only if you agree.
-- Chats, attached files and usage are kept in SQLite on the phone. Chats that you
+- Chats, attached files and usage are kept in SQLite on the device. Chats that you
   don't pin are deleted after 30 days without activity.
-- API keys are kept in the phone's secure storage.
+- API keys are kept in the device's secure storage.
 
 Plain `http` is not encrypted. Outside your home network, use `https` or a
 private network such as Tailscale.
@@ -95,6 +95,7 @@ There is no ready-made download yet, so you need to build the app yourself:
 
 - **Android:** [build the APK](#android) and copy it to your phone.
 - **iPhone:** [install it from a Mac](#iphone) with Xcode.
+- **Windows, macOS and Linux:** [build it on that system](#windows-macos-and-linux).
 
 ## Connect a server
 
@@ -220,7 +221,7 @@ app's data on that device, so don't run it on a phone you chat with.
 | `lib/src/api` | Model and MCP clients, streaming and effort detection |
 | `lib/src/data` | App state, SQLite and attachments |
 | `lib/src/net` | The guard that blocks other hosts |
-| `lib/src/tools` | Tools that run on the phone |
+| `lib/src/tools` | Tools that run on the device |
 | `lib/src/ui` | Screens and theme |
 
 ## License
