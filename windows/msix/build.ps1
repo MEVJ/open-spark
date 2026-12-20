@@ -6,7 +6,7 @@ param(
   # These must match Product identity in Partner Center exactly.
   [string]$IdentityName = 'OpenSpark.Openspark',
   [string]$Publisher = 'CN=F8A19429-4ED9-4743-89E9-DFB4C3CE8C5E',
-  [string]$PublisherDisplayName = 'Open Spark',
+  [string]$PublisherDisplayName = 'Mevj',
   [string]$DisplayName = 'Open spark',
   [switch]$Test
 )
