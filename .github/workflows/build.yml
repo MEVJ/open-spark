@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push makes an older test run pointless.
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -25,7 +30,7 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: dart analyze
       - run: dart test
-      - run: flutter build apk --release --target-platform android-arm64
+      - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: apk
@@ -87,8 +92,17 @@ jobs:
             tail -40 console.txt log.txt
             exit 1
           fi
-      - name: Check that it builds for a real iPhone
-        run: flutter build ios --release --no-codesign
+      - name: Build the iPhone file, unsigned
+        run: |
+          flutter build ios --release --no-codesign
+          version=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' pubspec.yaml)
+          mkdir -p dist/Payload
+          cp -R build/ios/iphoneos/Runner.app dist/Payload/
+          (cd dist && zip -qry "openspark-$version.ipa" Payload && rm -r Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,9 +114,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {system: windows, runner: windows-latest, app: build/windows/x64/runner/Release}
-          - {system: macos, runner: macos-latest, app: build/macos/Build/Products/Release}
-          - {system: linux, runner: ubuntu-latest, app: build/linux/x64/release/bundle}
+          - {system: windows, runner: windows-latest}
+          - {system: macos, runner: macos-latest}
+          - {system: linux, runner: ubuntu-latest}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
@@ -144,15 +158,30 @@ jobs:
           name: screenshots-${{ matrix.system }}
           path: shots
       - run: flutter build ${{ matrix.system }} --release
-      # A zip or tar keeps the files runnable, which a plain upload does not.
-      - name: Package
+      - name: Build and try the Mac disk image
+        if: matrix.system == 'macos'
         run: |
-          mkdir dist
-          case ${{ matrix.system }} in
-            windows) 7z a dist/open-spark-windows.zip "./${{ matrix.app }}/*" "-x!*.lib" ;;
-            macos) ditto -c -k --keepParent "${{ matrix.app }}/open_spark.app" dist/open-spark-macos.zip ;;
-            linux) tar czf dist/open-spark-linux.tar.gz -C "$(dirname "${{ matrix.app }}")" bundle ;;
-          esac
+          version=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' pubspec.yaml)
+          mkdir -p dist stage
+          ditto "build/macos/Build/Products/Release/open_spark.app" "stage/Open Spark.app"
+          ln -s /Applications stage/Applications
+          hdiutil create -volname "Open Spark" -srcfolder stage -format UDZO "dist/openspark-$version.dmg"
+          hdiutil attach -nobrowse -mountpoint mount "dist/openspark-$version.dmg"
+          ditto "mount/Open Spark.app" "$HOME/Applications/Open Spark.app"
+          hdiutil detach mount
+          codesign --verify --deep --strict "$HOME/Applications/Open Spark.app"
+          lipo -archs "$HOME/Applications/Open Spark.app/Contents/MacOS/open_spark"
+          open "$HOME/Applications/Open Spark.app"
+          sleep 10
+          pgrep -x open_spark
+          pkill -x open_spark
+      - name: Build and try the Linux packages
+        if: matrix.system == 'linux'
+        run: |
+          bash linux/package.sh
+          sudo apt-get install -y ./dist/openspark-*.deb
+          desktop-file-validate /usr/share/applications/io.github.mevj.openspark.desktop || true
+          xvfb-run -a dbus-run-session -- bash -c 'openspark & sleep 10; kill $!'
       - name: Build and try the Windows installer
         if: matrix.system == 'windows'
         shell: pwsh
@@ -162,7 +191,7 @@ jobs:
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
           & $iscc "/DAppVersion=$version" windows\installer.iss
           if ($LASTEXITCODE) { exit 1 }
-          $setup = Start-Process dist\open-spark-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          $setup = Start-Process "dist\openspark-$version.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
           $folder = "$env:LOCALAPPDATA\Programs\Open Spark"
           if (-not (Test-Path "$folder\open_spark.exe")) { $folder = "$env:ProgramFiles\Open Spark" }

@@ -92,7 +92,7 @@ class ProviderForm extends StatelessWidget {
       apiKey: provider == null ? '' : state.apiKeyOf(provider!.id),
       hint: 'http://192.168.1.10:8000',
       nameHint: 'My server',
-      note: 'Works with vLLM, Ollama and other OpenAI-compatible servers.',
+      note: 'Works with any OpenAI-compatible server.',
       onConnect: (name, url, apiKey) async {
         await state.saveProvider(
           id: provider?.id,

@@ -2,17 +2,19 @@
 
 [![Build](https://github.com/MEVJ/open-spark/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/open-spark/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
-![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
+![Platforms: Android, iOS, Windows, macOS and Linux](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-0F766E.svg)
 
-A clean, private chat app for Android and iPhone that talks to AI models you
-run yourself. Give it your server's address and start chatting. It works with
-[vLLM](https://docs.vllm.ai) and is built for any server that offers the OpenAI
-Chat Completions API, such as Ollama.
+A private harness for your own AI models. Works with any OpenAI-compatible
+server.
 
-| | Chat and code | Models and effort | Photos and files |
-|---|:---:|:---:|:---:|
-| **Light** | <img src="docs/chat.png" width="230" alt="A chat with a thinking box and code blocks with copy buttons, in light mode"> | <img src="docs/models.png" width="230" alt="The model and effort picker, in light mode"> | <img src="docs/photo.png" width="230" alt="A photo of a chart being summarized, in light mode"> |
-| **Dark** | <img src="docs/chat-dark.png" width="230" alt="The same chat in dark mode"> | <img src="docs/models-dark.png" width="230" alt="The model and effort picker, in dark mode"> | <img src="docs/photo-dark.png" width="230" alt="The same photo summary in dark mode"> |
+Enter your server's address and start chatting, on Android, iPhone, Windows,
+macOS and Linux. [How to connect a server](#connect-a-server).
+
+**[Website](https://mevj.github.io/open-spark/)** · **[Download](https://github.com/MEVJ/open-spark/releases/latest)**
+
+| Light | Dark |
+|:---:|:---:|
+| <img src="docs/desktop/chart-light.webp" width="480" alt="Open Spark on a computer in light mode, with a chart"> | <img src="docs/desktop/chart-dark.webp" width="480" alt="The same chart in dark mode"> |
 
 ## Supported systems
 
@@ -27,37 +29,81 @@ Chat Completions API, such as Ollama.
 On computers the side menu stays open, Enter sends and Shift+Enter starts a new
 line.
 
-> **Early development.** Used so far with two vLLM servers. Ollama and other
-> servers are untested.
+> **Early development.** Not every server has been tried yet. Please
+> [tell us](https://github.com/MEVJ/open-spark/issues) how yours works.
 
-**Contents:** [Features](#features) · [Privacy](#privacy) ·
+**Contents:** [Tour](#tour) · [Features](#features) · [Privacy](#privacy) ·
 [Install](#install) · [Connect a server](#connect-a-server) ·
 [Build](#build) · [Development](#development) · [License](#license)
+
+## Tour
+
+The pictures follow the light or dark theme of your GitHub page. The
+[website](https://mevj.github.io/open-spark/#tour) shows both, for phones and computers.
+
+### 1. Connect your server
+
+| Add your server | Ready to chat | Settings |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/start-dark.webp"><img src="docs/phone/start-light.webp" width="250" alt="Add your server"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/welcome-dark.webp"><img src="docs/phone/welcome-light.webp" width="250" alt="Ready to chat"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/settings-dark.webp"><img src="docs/phone/settings-light.webp" width="250" alt="Settings"></picture> |
+
+### 2. Ask in your own way
+
+| Code you can copy | Model and effort | Presets |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chat-dark.webp"><img src="docs/phone/chat-light.webp" width="250" alt="Code you can copy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/models-dark.webp"><img src="docs/phone/models-light.webp" width="250" alt="Model and effort"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/presets-dark.webp"><img src="docs/phone/presets-light.webp" width="250" alt="Presets"></picture> |
+
+### 3. Add files, get charts
+
+| Ask about a photo | Charts | Weather |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/photo-dark.webp"><img src="docs/phone/photo-light.webp" width="250" alt="Ask about a photo"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chart-dark.webp"><img src="docs/phone/chart-light.webp" width="250" alt="Charts"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/weather-dark.webp"><img src="docs/phone/weather-light.webp" width="250" alt="Weather"></picture> |
+
+### 4. Give it tools, on your terms
+
+| You decide what is sent | Sources you can check | Permission for each tool |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/permission-dark.webp"><img src="docs/phone/permission-light.webp" width="250" alt="You decide what is sent"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/sources-dark.webp"><img src="docs/phone/sources-light.webp" width="250" alt="Sources you can check"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tools-dark.webp"><img src="docs/phone/tools-light.webp" width="250" alt="Permission for each tool"></picture> |
+
+### 5. Keep it yours
+
+| Your chats | Privacy and app lock | Usage |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/history-dark.webp"><img src="docs/phone/history-light.webp" width="250" alt="Your chats"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/privacy-dark.webp"><img src="docs/phone/privacy-light.webp" width="250" alt="Privacy and app lock"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/usage-dark.webp"><img src="docs/phone/usage-light.webp" width="250" alt="Usage"></picture> |
 
 ## Features
 
 **Chat**
 - Streaming replies, with thinking in a collapsible grey box
 - Copy buttons for code and replies, edit and resend, try again
-- Searchable chat history in the side menu
-- Light and dark themes that follow the phone unless you choose
+- Searchable chat history in the side menu. Pinned chats stay on top and are
+  never cleaned up
+- Charts and weather cards, drawn on your device. The app tells the model how to
+  write them, so they work with the results of any tool
+- Sources under answers that used web tools
+- Share a chat as Markdown, and on Android share text, photos and files from
+  other apps into a new chat
+- App lock with your face, fingerprint or device code (not on Linux)
+- Light and dark themes that follow the device unless you choose
 
 **Models**
 - Several servers side by side, each with a URL and an optional API key
-- One picker for model and thinking effort. The app asks vLLM which effort
-  levels each model accepts and offers only those
+- One picker for model and thinking effort. The app finds out which
+  effort levels a model accepts and offers only those. If the
+  server can't tell, it goes by the model's name and may offer no choice
 - Presets with instructions, temperature and an optional fixed model
 
 **Tools**
 - Connects to [MCP](https://modelcontextprotocol.io) servers and gateways that
   have a web address. Enter the address and the app finds the tools
-- Every tool is off at first. Set each one to **Ask first** or **Always**
+- Every tool is off at first. Set each one to **Ask first** or **Always**. When
+  asked, you see in plain words what would be sent, and to whom
 - A calculator and the date and time, which run on your device
 
 **Files**
 - Photos, PDFs, Word and text files
 - PDF pages are sent as images, up to 30 pages, so photos and PDFs need a
-  model that accepts images. Text is read from Word files on the phone
+  model that accepts images. Text is read from Word files on the device
 
 **Usage**
 - Tokens, speed and waiting time for each model
@@ -70,20 +116,33 @@ See the [privacy policy](PRIVACY.md). In short:
 - The app connects only to model servers and tool servers you add.
   [`network_guard_io.dart`](lib/src/net/network_guard_io.dart) refuses every
   other host for requests made from Dart code, including by packages.
-- Images in replies are not loaded, and links are copied, not opened.
-- Chats, attached files and usage are kept in SQLite on the phone and deleted
-  after 30 days without activity.
-- API keys are kept in the phone's secure storage.
+- Images in replies are not loaded. Links show their address first and open in
+  your browser only if you agree.
+- Chats, attached files and usage are kept in SQLite on the device. Chats that you
+  don't pin are deleted after 30 days without activity.
+- API keys are kept in the device's secure storage.
 
 Plain `http` is not encrypted. Outside your home network, use `https` or a
 private network such as Tailscale.
 
 ## Install
 
-There is no ready-made download yet, so you need to build the app yourself:
+**[Download the latest version](https://github.com/MEVJ/open-spark/releases/latest)**
+and pick the file for your system:
 
-- **Android:** [build the APK](#android) and copy it to your phone.
-- **iPhone:** [install it from a Mac](#iphone) with Xcode.
+| System | File ends in | How to install |
+|---|---|---|
+| **Android** | `.apk` | Not ready yet. Until then, [build it yourself](#android) |
+| **Windows** | `.exe` | Run it. If Windows warns you, choose **More info → Run anyway** |
+| **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
+| **Debian 13, Ubuntu 24.04** or later | `.deb` | `sudo apt install ./openspark-<version>.deb` |
+| **Other Linux** | `.tar.gz` | Unpack it and start `open_spark`. It needs GTK 3 and libsecret |
+| **iPhone** | `.ipa` | Needs a tool that signs it with your own Apple ID, or [build it yourself](#iphone) |
+
+The Windows, Mac and iPhone files are not signed by a registered developer,
+which is why those systems warn you. **Smart App Control** on Windows 11 blocks
+the app completely. There are no automatic updates: install a newer version over
+the old one, and your chats stay.
 
 ## Connect a server
 
@@ -106,26 +165,42 @@ Add more servers in **Settings → Servers**.
 The app uses MCP's Streamable HTTP transport, version 2026-07-28, and also works
 with servers back to version 2025-03-26. Servers that only run as a local
 program or need you to sign in with a browser are not supported. The model
-server needs tool calling turned on, see below.
+server may need tool calling turned on, see [Servers](#servers).
 
 Only use tool servers you trust. A web page or file that a tool reads can
 contain text that misleads the model, so keep tools that change or send things
 on **Ask first**.
 
-### vLLM flags
+### Servers
 
-```sh
-vllm serve <model> \
-  --host 0.0.0.0 \
-  --api-key <key> \
-  --enable-auto-tool-choice --tool-call-parser <parser> \
-  --reasoning-parser <parser>
-```
+The app needs two standard addresses: `/v1/models` and `/v1/chat/completions`.
+Your server also has to accept connections from other devices, which many don't
+at first. Some examples, of which vLLM and Ollama have been tested:
 
-- The tool flags turn on tool calling. Without them the app carries on
-  without tools.
-- `--reasoning-parser` is for models that think. Inline `<think>` tags also
-  work without it.
+| Server | Usual port | Open it to your network |
+|---|---|---|
+| [vLLM](https://docs.vllm.ai) | 8000 | `--host 0.0.0.0` |
+| [Ollama](https://docs.ollama.com) | 11434 | Set `OLLAMA_HOST=0.0.0.0` |
+| [LM Studio](https://lmstudio.ai/docs/developer/core/server/serve-on-network) | 1234 | Turn on **Serve on Local Network** |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) | 9931, 8080 in older versions | `llama-server --host 0.0.0.0` |
+| [SGLang](https://docs.sglang.ai) | 30000 | `--host 0.0.0.0` |
+| [Unsloth Studio](https://unsloth.ai/docs/basics/api) | 8888 or 8000 | `unsloth run -H 0.0.0.0 --disable-tools` |
+
+Set an API key if your server supports one, and don't open it to the internet.
+Unsloth's own tools can run code on that computer, which is why they are turned
+off above.
+
+Photos, thinking and tools depend on the model and on how the server is set up.
+Without them, normal chat still works. Some servers need extra options for tools
+and thinking:
+
+- **vLLM:** `--enable-auto-tool-choice --tool-call-parser <parser>` for tools and
+  `--reasoning-parser <parser>` for thinking.
+- **SGLang:** `--tool-call-parser <parser>` and `--reasoning-parser <parser>`.
+- **llama.cpp:** nothing now. Older versions need `--jinja` for tools.
+
+The right parser depends on the model, so check the server's documentation.
+Thinking inside `<think>` tags works without any option.
 
 ## Build
 
@@ -138,7 +213,7 @@ You also need the Android SDK and JDK 21.
 
 ```sh
 flutter pub get
-flutter build apk --release --target-platform android-arm64
+flutter build apk --release
 ```
 
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is
@@ -193,7 +268,7 @@ app's data on that device, so don't run it on a phone you chat with.
 | `lib/src/api` | Model and MCP clients, streaming and effort detection |
 | `lib/src/data` | App state, SQLite and attachments |
 | `lib/src/net` | The guard that blocks other hosts |
-| `lib/src/tools` | Tools that run on the phone |
+| `lib/src/tools` | Tools that run on the device |
 | `lib/src/ui` | Screens and theme |
 
 ## License

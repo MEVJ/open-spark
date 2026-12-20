@@ -1,7 +1,7 @@
 name: open_spark
-description: "A private chat app for your own model servers."
+description: "A private harness for your own AI models."
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.1.0+3
 
 environment:
   sdk: ^3.14.3
@@ -15,11 +15,14 @@ dependencies:
   http: ^1.7.0
   image: ^4.13.1
   image_picker: ^1.2.4
+  local_auth: ^3.0.4
   material_ui: ^1.1.0
   path: ^1.9.1
   path_provider: ^2.1.7
+  share_plus: ^13.3.1
   sqflite: ^2.4.8
   sqflite_common_ffi: ^2.4.8
+  url_launcher: ^6.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

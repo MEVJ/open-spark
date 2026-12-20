@@ -11,7 +11,9 @@ import '../api/openai_client.dart';
 import '../api/thinking.dart';
 import '../net/allowed_hosts.dart';
 import '../tools/tools.dart';
+import 'cards.dart';
 import 'database.dart';
+import 'export.dart';
 import 'models.dart';
 
 /// A tool call that waits for the user's answer.
@@ -56,6 +58,9 @@ class AppState extends ChangeNotifier {
   /// Models whose server turned out not to accept tools.
   final Set<String> _withoutTools = {};
 
+  /// Models that don't accept instructions, so they can't be told about cards.
+  final Set<String> _withoutHint = {};
+
   /// Stops a confused model from calling tools forever.
   static const _maxToolRounds = 8;
 
@@ -74,6 +79,9 @@ class AppState extends ChangeNotifier {
   /// The tool at work now.
   String? activeTool;
   ThemeMode themeMode = ThemeMode.system;
+
+  /// Whether the device has to recognise the user before showing the app.
+  bool appLock = false;
 
   Chat? _running;
   CancelToken? _cancel;
@@ -115,6 +123,7 @@ class AppState extends ChangeNotifier {
     themeMode =
         ThemeMode.values.asNameMap()[await _db.setting('theme')] ??
         ThemeMode.system;
+    appLock = await _db.setting('lock') == 'on';
     // Last time's results, so the options are there before the server answers.
     final cards = jsonDecode(await _db.setting('cards') ?? '{}') as Map;
     for (final MapEntry(:key, :value) in cards.entries) {
@@ -160,7 +169,7 @@ class AppState extends ChangeNotifier {
     if (isBusy) return;
     await _db.deleteExpired();
     final cutoff = DateTime.now().subtract(AppDatabase.retention);
-    chats.removeWhere((c) => c.updatedAt.isBefore(cutoff));
+    chats.removeWhere((c) => !c.isPinned && c.updatedAt.isBefore(cutoff));
     if (current case final chat? when !chats.contains(chat)) current = null;
     notifyListeners();
   }
@@ -518,6 +527,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setAppLock(bool value) {
+    appLock = value;
+    _db.putSetting('lock', value ? 'on' : 'off');
+    notifyListeners();
+  }
+
   void setBuiltInTools(bool value) {
     builtInToolsOn = value;
     _withoutTools.clear();
@@ -587,6 +602,22 @@ class AppState extends ChangeNotifier {
     await _db.putChat(chat);
     notifyListeners();
   }
+
+  Future<void> pinChat(Chat chat, bool value) async {
+    chat.isPinned = value;
+    // An old chat would otherwise be cleaned up right after unpinning it.
+    final cutoff = DateTime.now().subtract(AppDatabase.retention);
+    if (!value && chat.updatedAt.isBefore(cutoff)) {
+      chat.updatedAt = DateTime.now();
+      _sortChats();
+    }
+    notifyListeners();
+    await _db.putChat(chat);
+  }
+
+  /// The whole chat as Markdown, for sharing.
+  Future<String> exportChat(Chat chat) async =>
+      chatToMarkdown(chat, chat.messages ?? await _db.messages(chat.id));
 
   Future<void> deleteChat(Chat chat) async {
     if (isGenerating(chat)) stop();
@@ -670,7 +701,6 @@ class AppState extends ChangeNotifier {
     final preset = presets.where((p) => p.id == chat.presetId).firstOrNull;
     final instructions = preset?.instructions.trim() ?? '';
     final history = [
-      if (instructions.isNotEmpty) ApiMessage('system', instructions),
       for (final m in messages)
         if (m.isUser)
           ApiMessage(
@@ -720,10 +750,17 @@ class AppState extends ChangeNotifier {
             !_withoutTools.contains(toolKey);
         final calls = <int, ToolCall>{};
         final textBefore = reply.text.length;
+        final system = [
+          if (instructions.isNotEmpty) instructions,
+          if (!_withoutHint.contains(toolKey)) cardHint,
+        ].join('\n\n');
         try {
           final stream = client.streamChat(
             model: model,
-            messages: history,
+            messages: [
+              if (system.isNotEmpty) ApiMessage('system', system),
+              ...history,
+            ],
             tools: [
               if (offerTools && builtInToolsOn)
                 for (final tool in builtInTools) tool.toJson(),
@@ -776,11 +813,17 @@ class AppState extends ChangeNotifier {
             });
           }
         } on ApiException catch (e) {
+          final text = e.message.toLowerCase();
+          if (e.statusCode == 400 &&
+              text.contains('system') &&
+              _withoutHint.add(toolKey)) {
+            continue;
+          }
           // vLLM answers 400 unless it was started with tool calling on.
           final refused =
               offerTools &&
               (e.statusCode == 400 || e.statusCode == 422) &&
-              e.message.toLowerCase().contains('tool');
+              text.contains('tool');
           if (!refused) rethrow;
           _withoutTools.add(toolKey);
           continue;

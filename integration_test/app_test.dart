@@ -12,6 +12,7 @@ import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
+import 'package:open_spark/src/ui/cards.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
 /// Runs the real app against a stand-in model server. It needs an app without
@@ -196,10 +197,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await _waitFor(tester, find.text('Allow Look up?'));
     expect(toolCalls, isEmpty, reason: 'nothing is sent before the answer');
+    expect(find.textContaining('Query\ncats', findRichText: true), findsOne);
     await _hold(tester);
     await _screenshot(tester, 'tool-request');
     // The stand-in model uses the tool twice, but this is asked only once.
-    await tester.tap(find.text('Allow for this reply'));
+    await tester.tap(find.text('This reply'));
     await _waitFor(
       tester,
       find.textContaining('You said: found cats', findRichText: true),
@@ -211,6 +213,61 @@ void main() {
     expect(tester.takeException(), isNull);
     await _hold(tester);
     await _screenshot(tester, 'tool-answer');
+    await tester.ensureVisible(find.text('1 source'));
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.text('1 source'));
+    await _waitFor(tester, find.text('A page about cats'));
+    await _screenshot(tester, 'sources');
+
+    // Draws charts and the weather, also when the numbers are shown.
+    state.newChat();
+    await _hold(tester, const Duration(seconds: 1));
+    await state.send(_cards);
+    await _waitFor(tester, find.byType(DataCard));
+    expect(tester.takeException(), isNull);
+    final list = find
+        .ancestor(
+          of: find.byType(DataCard).first,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    for (final title in ['Price', 'Sales', 'Share', 'Singapore']) {
+      await tester.scrollUntilVisible(
+        find.descendant(of: find.byType(DataCard), matching: find.text(title)),
+        // The newest message is at the bottom, where the list starts.
+        title == 'Price' ? -200 : 200,
+        scrollable: list,
+      );
+      await _hold(tester);
+      expect(tester.takeException(), isNull, reason: title);
+      await _screenshot(tester, 'card-$title');
+    }
+    await tester.scrollUntilVisible(
+      find.byTooltip('Show numbers').first,
+      -200,
+      scrollable: list,
+    );
+    await tester.ensureVisible(find.byTooltip('Show numbers').first);
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Show numbers').first);
+    await _waitFor(tester, find.byTooltip('Show chart'));
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'card-numbers');
+
+    // A pinned chat moves to the top and survives a restart.
+    final pinned = state.chats.last;
+    await state.pinChat(pinned, true);
+    if (!isDesktop) await tester.tap(find.byIcon(Icons.menu));
+    await _waitFor(tester, find.text('Pinned'));
+    await _hold(tester);
+    await _screenshot(tester, 'pinned');
+    expect(await state.exportChat(pinned), contains('## You'));
+    if (!isDesktop) {
+      await tester.tapAt(
+        tester.getBottomRight(find.byType(ChatApp)) - const Offset(8, 200),
+      );
+      await _hold(tester, const Duration(seconds: 1));
+    }
 
     if (isDesktop) {
       state.setThemeMode(ThemeMode.dark);
@@ -258,6 +315,26 @@ void main() {
     expect(find.textContaining('line'), findsWidgets);
   });
 }
+
+const _cards = '''
+the cards
+
+```chart
+{"type":"line","title":"Price","unit":"USD","labels":["Jan 26","Feb 26","Mar 26","Apr 26","May 26"],"series":[{"name":"First","values":[181,192.5,174,208,225]},{"name":"Second","values":[120,null,131,140,133]}]}
+```
+
+```chart
+{"type":"bar","title":"Sales","unit":"k","labels":["Q1","Q2","Q3"],"series":[{"name":"North","values":[12,-3,9]},{"name":"South","values":[7,8,15]}]}
+```
+
+```json
+{"type":"pie","title":"Share","data":{"labels":["Rent","Food and everything else that is bought every week","Other"],"datasets":[{"data":[50,30,20]}]}}
+```
+
+```weather
+{"place":"Singapore","unit":"°C","now":{"time":"2026-12-20T19:45","temperature":25.8,"feels_like":31,"condition":"overcast","humidity":95,"wind":"10.2 km/h"},"days":[{"date":"2026-12-20","low":24.7,"high":29,"condition":"showers","rain":96},{"date":"2026-12-21","low":24.6,"high":30.1,"condition":"partly cloudy","rain":10},{"date":"2026-12-22","low":24.1,"high":29.6,"condition":"thunderstorm","rain":100}]}
+```
+''';
 
 /// Saves what the app draws. Phones are photographed from outside instead.
 Future<void> _screenshot(WidgetTester tester, String name) async {
@@ -347,7 +424,9 @@ Future<HttpServer> _startServer(
               'content': [
                 {
                   'type': 'text',
-                  'text': 'found ${(params['arguments'] as Map)['query']}',
+                  'text':
+                      'found ${(params['arguments'] as Map)['query']}\n\n'
+                      'A page about cats\nhttps://cats.example/page',
                 },
               ],
             },

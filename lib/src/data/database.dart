@@ -9,7 +9,7 @@ import 'models.dart';
 class AppDatabase {
   AppDatabase._(this._db);
 
-  /// Chats and metrics untouched for this long are deleted.
+  /// Metrics, and chats that aren't pinned, are deleted after this long.
   static const retention = Duration(days: 30);
 
   final Database _db;
@@ -21,7 +21,7 @@ class AppDatabase {
     final db = await factory.openDatabase(
       path ?? p.join(await factory.getDatabasesPath(), 'chat.db'),
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
@@ -32,6 +32,11 @@ class AppDatabase {
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await db.execute(_attachments);
+          if (from < 3) {
+            await db.execute(
+              'ALTER TABLE chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
+            );
+          }
         },
       ),
     );
@@ -62,7 +67,8 @@ class AppDatabase {
       provider_id TEXT,
       model TEXT,
       effort TEXT,
-      preset_id TEXT
+      preset_id TEXT,
+      pinned INTEGER NOT NULL DEFAULT 0
     )''',
     'CREATE INDEX chats_updated ON chats (updated_at)',
     '''CREATE TABLE messages (
@@ -99,7 +105,11 @@ class AppDatabase {
         .subtract(retention)
         .millisecondsSinceEpoch;
     await _db.transaction((t) async {
-      await t.delete('chats', where: 'updated_at < ?', whereArgs: [cutoff]);
+      await t.delete(
+        'chats',
+        where: 'updated_at < ? AND pinned = 0',
+        whereArgs: [cutoff],
+      );
       await t.delete('metrics', where: 'created_at < ?', whereArgs: [cutoff]);
     });
   }

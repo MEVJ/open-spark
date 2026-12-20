@@ -10,8 +10,8 @@ crash reporting, and the developer receives no data from it.
 ## What the app stores on your device
 
 - Your chats, attached photos and files, and usage figures such as token
-  counts. Chats are deleted after 30 days without activity, and you can delete
-  them sooner in the app.
+  counts. Chats that you don't pin are deleted after 30 days without
+  activity, and you can delete any chat sooner in the app.
 - The addresses and names of the model servers and tool servers you add, the
   list of tools they offer, your presets and settings.
 - API keys, in your system's protected storage.
@@ -32,8 +32,16 @@ include parts of your chat, and your key for that server. With **Ask first** you
 see this before it is sent. The result goes to your model server. Tools can pass
 data on, for example to a search engine. To suggest tools, the app may also ask
 the model servers you added whether they offer any.
-If you choose **Allow for this reply**, that server's tools are not asked about
+If you choose **This reply**, that server's tools are not asked about
 again until the reply ends.
+
+Links open in your browser only after you confirm the address. When you share a
+chat, it goes to the app or place you choose. What other apps share with
+Open Spark stays on your device until you send it.
+
+With **App lock** on, your device checks your face, fingerprint or code. The app
+only learns whether that worked. App lock hides the app's screen and doesn't
+encrypt the chats.
 
 Use `https` or a private network, as
 plain `http` is not encrypted.

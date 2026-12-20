@@ -270,6 +270,7 @@ class Chat {
     this.messages,
     this.selection = const Selection(),
     this.presetId,
+    this.isPinned = false,
   });
 
   final String id;
@@ -281,6 +282,9 @@ class Chat {
   Selection selection;
   String? presetId;
 
+  /// Pinned chats stay on top and are never cleaned up.
+  bool isPinned;
+
   Json toRow() => {
     'id': id,
     'title': title,
@@ -289,6 +293,7 @@ class Chat {
     'model': selection.model,
     'effort': selection.effort.name,
     'preset_id': presetId,
+    'pinned': isPinned ? 1 : 0,
   };
 
   factory Chat.fromRow(Json r) => Chat(
@@ -301,6 +306,7 @@ class Chat {
       effort: Effort.parse(r['effort']),
     ),
     presetId: r['preset_id'] as String?,
+    isPinned: r['pinned'] == 1,
   );
 }
 

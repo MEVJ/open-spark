@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
+import 'app_lock.dart';
 import 'chat_page.dart';
 import 'provider_form.dart';
 import 'theme.dart';
@@ -62,7 +63,7 @@ class _ChatAppState extends State<ChatApp> {
           value: Theme.of(context).brightness == Brightness.light
               ? SystemUiOverlayStyle.dark
               : SystemUiOverlayStyle.light,
-          child: child!,
+          child: LockGate(child: child!),
         ),
         home: Builder(
           builder: (context) => AppScope.of(context).providers.isEmpty
