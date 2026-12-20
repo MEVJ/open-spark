@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/database.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'app_lock.dart';
 import 'presets.dart';
 import 'provider_form.dart';
 import 'tool_servers.dart';
@@ -143,13 +144,14 @@ class SettingsPage extends StatelessWidget {
                 trailing: arrow,
                 onTap: () => open(const UsagePage()),
               ),
+              const AppLockSwitch(),
               ListTile(
-                leading: const Icon(Icons.lock_outline_rounded),
+                leading: const Icon(Icons.shield_outlined),
                 title: const Text('Privacy'),
                 subtitle: Text(
                   'No analytics. Chats, files and usage are saved only on this '
-                  'device and deleted after ${AppDatabase.retention.inDays} days '
-                  'without activity.',
+                  'device. Chats that you don\'t pin are deleted after '
+                  '${AppDatabase.retention.inDays} days without activity.',
                 ),
               ),
             ],

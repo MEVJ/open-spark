@@ -1,11 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/cards.dart';
+import 'cards.dart';
 import 'copy_button.dart';
+import 'link.dart';
 
-/// Renders a model's Markdown. Nothing in it can trigger a network request:
-/// images show as their address, and links are copied instead of opened.
+/// Renders a model's Markdown. Nothing in it can trigger a network request by
+/// itself: images show as their address, and links ask before they open.
 class MarkdownView extends StatelessWidget {
   const MarkdownView(this.text, {super.key});
 
@@ -64,13 +66,20 @@ class MarkdownView extends StatelessWidget {
         // Raw HTML could also reference remote content.
         html: false,
         imageBuilder: (context, url, width, height) => _BlockedImage(url),
-        codeBuilder: (context, language, code, closed) =>
-            CodeBlock(language: language, code: code),
-        onLinkTap: (url, title) async {
-          final messenger = ScaffoldMessenger.of(context);
-          await Clipboard.setData(ClipboardData(text: url));
-          messenger.showSnackBar(SnackBar(content: Text('Link copied: $url')));
+        codeBuilder: (context, language, code, closed) {
+          if (closed) {
+            if (CardData.parse(language, code) case final card?) {
+              return DataCard(card);
+            }
+          } else if (const {'chart', 'weather'}.contains(language.trim())) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Drawing…'),
+            );
+          }
+          return CodeBlock(language: language, code: code);
         },
+        onLinkTap: (url, title) => showLink(context, url),
       ),
     );
   }

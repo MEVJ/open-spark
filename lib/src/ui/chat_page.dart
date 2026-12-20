@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/model_card.dart';
 import '../data/attachments.dart';
 import '../data/models.dart';
+import '../data/shared.dart';
 import '../platform.dart';
 import 'app.dart';
 import 'attachment_view.dart';
@@ -45,6 +46,39 @@ class _ChatPageState extends State<ChatPage> {
 
   /// How many files are still being prepared.
   int _preparing = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    listenForShared(_takeShared);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeShared());
+  }
+
+  /// Puts what another app shared into a new chat, for the user to send.
+  Future<void> _takeShared() async {
+    final shared = await takeShared();
+    if (shared == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.popUntil(context, (route) => route.isFirst);
+    AppScope.of(context, listen: false).newChat();
+    if (shared.text.isNotEmpty) {
+      _input.text = [
+        if (_editing == null && _input.text.isNotEmpty) _input.text,
+        shared.text,
+      ].join('\n\n');
+    } else if (_editing != null) {
+      _input.clear();
+    }
+    setState(() => _editing = null);
+    if (shared.failed > 0) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Some files couldn't be read.")),
+      );
+    }
+    for (final (file, isPhoto) in shared.files) {
+      if (mounted) await _attach(() async => [file], isPhoto: isPhoto);
+    }
+  }
 
   Future<void> _attach(
     Future<List<XFile>> Function() pick, {
@@ -123,6 +157,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    listenForShared(null);
     _input.dispose();
     _focus.dispose();
     _scroll.dispose();

@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/database.dart';
 import '../data/models.dart';
 import '../platform.dart';
 import 'app.dart';
 import 'settings_page.dart';
+import 'share.dart';
 import 'widgets.dart';
 
 /// The menu. It slides in on phones and is always open on computers.
@@ -31,7 +33,9 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
     if (!isDesktop) Navigator.pop(context);
   }
 
-  static String _section(DateTime date) {
+  static String _section(Chat chat) {
+    if (chat.isPinned) return 'Pinned';
+    final date = chat.updatedAt;
     final now = DateTime.now();
     final today = DateTime.utc(now.year, now.month, now.day);
     final days = today
@@ -49,6 +53,32 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ListTile(
+            leading: Icon(
+              chat.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            ),
+            title: Text(chat.isPinned ? 'Unpin' : 'Pin'),
+            subtitle: chat.isPinned
+                ? null
+                : Text(
+                    'Stays on top and is kept longer than '
+                    '${AppDatabase.retention.inDays} days',
+                  ),
+            onTap: () {
+              Navigator.pop(sheet);
+              AppScope.of(context).pinChat(chat, !chat.isPinned);
+            },
+          ),
+          ListTile(
+            leading: Icon(
+              isDesktop ? Icons.save_alt_rounded : Icons.ios_share_rounded,
+            ),
+            title: Text(isDesktop ? 'Save as Markdown' : 'Share chat'),
+            onTap: () {
+              Navigator.pop(sheet);
+              shareChat(context, chat);
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.edit_outlined),
             title: const Text('Rename'),
@@ -132,9 +162,12 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
     final state = AppScope.of(context);
     final grey = Theme.of(context).colorScheme.onSurfaceVariant;
     final matches = _matches;
+    final found = state.chats.where(
+      (c) => matches == null || matches.contains(c.id),
+    );
     final chats = [
-      for (final chat in state.chats)
-        if (matches == null || matches.contains(chat.id)) chat,
+      ...found.where((c) => c.isPinned),
+      ...found.where((c) => !c.isPinned),
     ];
 
     final menu = SafeArea(
@@ -189,9 +222,8 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
                 : ListView.builder(
                     itemCount: chats.length,
                     itemBuilder: (context, i) {
-                      final section = _section(chats[i].updatedAt);
-                      if (i > 0 &&
-                          section == _section(chats[i - 1].updatedAt)) {
+                      final section = _section(chats[i]);
+                      if (i > 0 && section == _section(chats[i - 1])) {
                         return _tile(chats[i]);
                       }
                       return Column(

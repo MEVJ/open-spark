@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos to send to your own model server.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock the app when App lock is on.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to the model servers you add on your network.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

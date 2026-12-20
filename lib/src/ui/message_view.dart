@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/thinking.dart';
 import '../data/models.dart';
+import '../data/sources.dart';
 import '../tools/tools.dart';
 import 'app.dart';
 import 'attachment_view.dart';
 import 'copy_button.dart';
+import 'link.dart';
 import 'markdown_view.dart';
 
 class UserMessage extends StatelessWidget {
@@ -159,6 +161,8 @@ class AssistantMessage extends StatelessWidget {
               child: _Spinner(),
             ),
           if (answer.isNotEmpty) SelectionArea(child: MarkdownView(answer)),
+          if (!isGenerating && answer.isNotEmpty && message.tools.isNotEmpty)
+            SourcesView(message),
           if (message.error case final error?)
             Container(
               margin: const EdgeInsets.only(top: 8),
@@ -290,6 +294,98 @@ class _ThinkingBoxState extends State<ThinkingBox> {
                   style: TextStyle(fontSize: 13, color: grey),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The web pages behind a reply. Closed at first.
+class SourcesView extends StatefulWidget {
+  const SourcesView(this.message, {super.key});
+
+  final Message message;
+
+  @override
+  State<SourcesView> createState() => _SourcesViewState();
+}
+
+class _SourcesViewState extends State<SourcesView> {
+  late final _sources = sourcesOf(widget.message);
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final sources = _sources;
+    if (sources.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    final grey = colors.onSurfaceVariant;
+    final sites = {for (final s in sources) s.site};
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        child: Column(
+          children: [
+            InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Icon(Icons.public_rounded, size: 18, color: grey),
+                    Text(
+                      sources.length == 1
+                          ? '1 source'
+                          : '${sources.length} sources',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        _open ? '' : sites.join(', '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: grey),
+                      ),
+                    ),
+                    Icon(
+                      _open ? Icons.expand_less : Icons.expand_more,
+                      size: 20,
+                      color: grey,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_open)
+              for (final (i, s) in sources.indexed) ...[
+                const Divider(height: 1),
+                ListTile(
+                  dense: true,
+                  leading: Text(
+                    '${i + 1}',
+                    style: TextStyle(fontSize: 13, color: grey),
+                  ),
+                  minLeadingWidth: 18,
+                  title: Text(
+                    s.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: s.title == s.site ? null : Text(s.site),
+                  onTap: () => showLink(context, '${s.url}'),
+                ),
+              ],
           ],
         ),
       ),

@@ -39,7 +39,14 @@ line.
 **Chat**
 - Streaming replies, with thinking in a collapsible grey box
 - Copy buttons for code and replies, edit and resend, try again
-- Searchable chat history in the side menu
+- Searchable chat history in the side menu. Pinned chats stay on top and are
+  never cleaned up
+- Charts and weather cards, drawn on your device. The app tells the model how to
+  write them, so they work with the results of any tool
+- Sources under answers that used web tools
+- Share a chat as Markdown, and on Android share text, photos and files from
+  other apps into a new chat
+- App lock with your face, fingerprint or device code (not on Linux)
 - Light and dark themes that follow the phone unless you choose
 
 **Models**
@@ -70,9 +77,10 @@ See the [privacy policy](PRIVACY.md). In short:
 - The app connects only to model servers and tool servers you add.
   [`network_guard_io.dart`](lib/src/net/network_guard_io.dart) refuses every
   other host for requests made from Dart code, including by packages.
-- Images in replies are not loaded, and links are copied, not opened.
-- Chats, attached files and usage are kept in SQLite on the phone and deleted
-  after 30 days without activity.
+- Images in replies are not loaded. Links show their address first and open in
+  your browser only if you agree.
+- Chats, attached files and usage are kept in SQLite on the phone. Chats that you
+  don't pin are deleted after 30 days without activity.
 - API keys are kept in the phone's secure storage.
 
 Plain `http` is not encrypted. Outside your home network, use `https` or a

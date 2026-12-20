@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:open_spark/src/api/model_card.dart';
@@ -49,6 +50,36 @@ void main() {
     expect(await db.messages('old'), isEmpty);
     expect(await db.messages('new'), hasLength(1));
     expect((await db.usage()).single.replies, 1);
+  });
+
+  test('keeps pinned chats, also after an update from version 2', () async {
+    final chat = await add('old', 90);
+    await db.putChat(chat..isPinned = true);
+    await db.deleteExpired(now: now);
+    expect((await db.chats()).single.isPinned, isTrue);
+    await db.putChat(chat..isPinned = false);
+    await db.deleteExpired(now: now);
+    expect(await db.chats(), isEmpty);
+
+    final folder = await Directory.systemTemp.createTemp('open_spark');
+    addTearDown(() => folder.delete(recursive: true));
+    final path = '${folder.path}/chat.db';
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, _) => db.execute(
+          'CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, '
+          'updated_at INTEGER NOT NULL, provider_id TEXT, model TEXT, '
+          'effort TEXT, preset_id TEXT)',
+        ),
+      ),
+    );
+    await old.insert('chats', {'id': 'a', 'title': 'A', 'updated_at': 1});
+    await old.close();
+    final updated = await AppDatabase.open(databaseFactoryFfi, path: path);
+    expect((await updated.chats()).single.isPinned, isFalse);
+    await updated.close();
   });
 
   test('keeps attachments, and deletes them with their chat', () async {
