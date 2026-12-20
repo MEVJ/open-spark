@@ -203,81 +203,104 @@ class _ChatPageState extends State<ChatPage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 800),
-            child: Column(
-              children: [
-                Expanded(
-                  child: messages.isEmpty
-                      ? _Welcome(
-                          onPhoto: () => _attach(pickPhotos, isPhoto: true),
-                          onFile: () => _attach(pickDocuments),
-                        )
-                      : Stack(
-                          alignment: Alignment.bottomCenter,
-                          children: [
-                            // Reversed, so the view stays at the newest text
-                            // as it grows unless the reader scrolls away.
-                            ListView.builder(
-                              key: ValueKey(chat?.id),
-                              controller: _scroll,
-                              reverse: true,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
+            child: LayoutBuilder(
+              builder: (context, space) => Column(
+                children: [
+                  Expanded(
+                    child: messages.isEmpty
+                        ? _Welcome(
+                            onPhoto: () => _attach(pickPhotos, isPhoto: true),
+                            onFile: () => _attach(pickDocuments),
+                          )
+                        : Stack(
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              // Reversed, so the view stays at the newest text
+                              // as it grows unless the reader scrolls away.
+                              ListView.builder(
+                                key: ValueKey(chat?.id),
+                                controller: _scroll,
+                                reverse: true,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                itemCount: messages.length,
+                                itemBuilder: (context, i) {
+                                  final message =
+                                      messages[messages.length - 1 - i];
+                                  return message.isUser
+                                      ? UserMessage(
+                                          message,
+                                          onEdit: () => _startEdit(message),
+                                        )
+                                      : AssistantMessage(
+                                          message,
+                                          key: ObjectKey(message),
+                                          isLast: i == 0,
+                                          isGenerating:
+                                              i == 0 &&
+                                              state.isGenerating(chat),
+                                        );
+                                },
                               ),
-                              itemCount: messages.length,
-                              itemBuilder: (context, i) {
-                                final message =
-                                    messages[messages.length - 1 - i];
-                                return message.isUser
-                                    ? UserMessage(
-                                        message,
-                                        onEdit: () => _startEdit(message),
-                                      )
-                                    : AssistantMessage(
-                                        message,
-                                        key: ObjectKey(message),
-                                        isLast: i == 0,
-                                        isGenerating:
-                                            i == 0 && state.isGenerating(chat),
-                                      );
-                              },
+                              _JumpToLatest(_scroll),
+                            ],
+                          ),
+                  ),
+                  // With the keyboard open in landscape there may be too little
+                  // room, so this scrolls and keeps the buttons in view.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: space.maxHeight),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      reverse: true,
+                      child: Column(
+                        children: [
+                          if (_editing != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: 24,
+                                right: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      'Editing. Later messages are replaced.',
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _cancelEdit,
+                                    child: const Text('Cancel'),
+                                  ),
+                                ],
+                              ),
                             ),
-                            _JumpToLatest(_scroll),
-                          ],
-                        ),
-                ),
-                if (_editing != null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 24, right: 12),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text('Editing. Later messages are replaced.'),
-                        ),
-                        TextButton(
-                          onPressed: _cancelEdit,
-                          child: const Text('Cancel'),
-                        ),
-                      ],
+                          _Composer(
+                            input: _input,
+                            focus: _focus,
+                            attachments: _editing?.attachments ?? _attachments,
+                            preparing: _preparing,
+                            onAttach: _editing == null
+                                ? _showAttachSheet
+                                : null,
+                            onRemove: _editing != null
+                                ? null
+                                : (a) => setState(
+                                    () => _attachments = [
+                                      for (final other in _attachments)
+                                        if (!identical(other, a)) other,
+                                    ],
+                                  ),
+                            onSend: _send,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                _Composer(
-                  input: _input,
-                  focus: _focus,
-                  attachments: _editing?.attachments ?? _attachments,
-                  preparing: _preparing,
-                  onAttach: _editing == null ? _showAttachSheet : null,
-                  onRemove: _editing != null
-                      ? null
-                      : (a) => setState(
-                          () => _attachments = [
-                            for (final other in _attachments)
-                              if (!identical(other, a)) other,
-                          ],
-                        ),
-                  onSend: _send,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -1,19 +1,38 @@
 # Spark Chat
 
-A clean, private mobile chat app for AI models you run yourself. Give it your
-server's address and start chatting. It works with [vLLM](https://docs.vllm.ai)
-and is built for any server that offers the OpenAI Chat Completions API, such
-as Ollama.
+[![Build](https://github.com/MEVJ/spark-chat/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/spark-chat/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
+![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
 
-<p>
-  <img src="docs/chat.png" width="30%" alt="A chat with a thinking box and code blocks with copy buttons">
-  <img src="docs/models.png" width="30%" alt="The model and effort picker">
-  <img src="docs/photo-dark.png" width="30%" alt="A photo of a chart being summarized, in dark mode">
-</p>
+A clean, private chat app for Android and iPhone that talks to AI models you
+run yourself. Give it your server's address and start chatting. It works with
+[vLLM](https://docs.vllm.ai) and is built for any server that offers the OpenAI
+Chat Completions API, such as Ollama.
 
-> **Early development.** Works on Android with two vLLM servers. The iPhone
-> version is written but untested, and so are Ollama and other servers. The
-> name is a working title.
+| | Chat and code | Models and effort | Photos and files |
+|---|:---:|:---:|:---:|
+| **Light** | <img src="docs/chat.png" width="230" alt="A chat with a thinking box and code blocks with copy buttons, in light mode"> | <img src="docs/models.png" width="230" alt="The model and effort picker, in light mode"> | <img src="docs/photo.png" width="230" alt="A photo of a chart being summarized, in light mode"> |
+| **Dark** | <img src="docs/chat-dark.png" width="230" alt="The same chat in dark mode"> | <img src="docs/models-dark.png" width="230" alt="The model and effort picker, in dark mode"> | <img src="docs/photo-dark.png" width="230" alt="The same photo summary in dark mode"> |
+
+## Supported systems
+
+| System | Version | Tested on |
+|---|---|---|
+| **Android** | 7.0 or later | A Pixel 10a and the emulator |
+| **iOS** | 15 or later | The iPhone simulator, not yet a real iPhone |
+| **Windows** | 10 or 11, 64-bit | Automated tests only |
+| **macOS** | 12 or later | Automated tests only |
+| **Linux** | A 64-bit desktop with GTK 3 | Automated tests only |
+
+On computers the side menu stays open, Enter sends and Shift+Enter starts a new
+line.
+
+> **Early development.** Used so far with two vLLM servers. Ollama and other
+> servers are untested. The name is a working title.
+
+**Contents:** [Features](#features) · [Privacy](#privacy) ·
+[Install](#install) · [Connect a server](#connect-a-server) ·
+[Build](#build) · [Development](#development) · [License](#license)
 
 ## Features
 
@@ -54,8 +73,10 @@ private network such as Tailscale.
 
 ## Install
 
-There is no ready-made download yet, so [build it](#build) and copy the APK to
-your phone. Android 7 or later is required.
+There is no ready-made download yet, so you need to build the app yourself:
+
+- **Android:** [build the APK](#android) and copy it to your phone.
+- **iPhone:** [install it from a Mac](#iphone) with Xcode.
 
 ## Connect a server
 
@@ -63,6 +84,8 @@ your phone. Android 7 or later is required.
    `http://192.168.1.10:8000`.
 2. Add the API key if your server uses one.
 3. Tap **Connect**. The app finds the models and their settings.
+
+You can leave out `/v1`, as the app adds it when the address has no path.
 
 Add more servers in **Settings → Servers**.
 
@@ -84,7 +107,11 @@ vllm serve <model> \
 ## Build
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50.3 or
-later, the Android SDK and JDK 21.
+later.
+
+### Android
+
+You also need the Android SDK and JDK 21.
 
 ```sh
 flutter pub get
@@ -99,7 +126,7 @@ To run it on a connected phone or emulator, use `flutter run`.
 
 ### iPhone
 
-You need a Mac with Xcode, Flutter and an Apple ID. A free one works, but the
+You also need a Mac with Xcode and an Apple ID. A free one works, but the
 app stops opening after 7 days and must be installed again.
 
 1. Run `flutter pub get`, then `open ios/Runner.xcworkspace`.
@@ -108,13 +135,35 @@ app stops opening after 7 days and must be installed again.
 3. Connect the iPhone, turn on **Settings → Privacy & Security → Developer
    Mode**, and run `flutter run --release`.
 
+### Windows, macOS and Linux
+
+Build on the system you want to run the app on:
+
+```sh
+flutter pub get
+flutter build windows --release   # or macos, or linux
+```
+
+- **Windows** needs Visual Studio with the C++ desktop tools. For a setup file,
+  install [Inno Setup](https://jrsoftware.org/isinfo.php) and run
+  `iscc windows\installer.iss`. The app is not signed, so Smart App Control
+  blocks it.
+- **macOS** needs Xcode.
+- **Linux** needs `clang cmake ninja-build pkg-config libgtk-3-dev
+  libsecret-1-dev`. Reading PDFs needs `poppler-utils`, and saving API keys
+  needs a keyring such as GNOME Keyring.
+
 ## Development
 
 ```sh
 dart format lib test
 dart analyze
 dart test
+flutter test integration_test   # on a connected phone or emulator
 ```
+
+The last test runs the whole app against a stand-in server. It deletes the
+app's data on that device, so don't run it on a phone you chat with.
 
 | Folder | Contents |
 |---|---|

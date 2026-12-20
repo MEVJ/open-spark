@@ -80,9 +80,10 @@ void main() {
       'http://127.0.0.1:${server.port}',
     );
     await tester.enterText(find.byType(EditableText).at(1), 'test-key');
-    // The phone keyboard may cover the button.
-    await tester.ensureVisible(find.text('Connect'));
+    // A phone keyboard may cover the button, so scroll to it.
     await _hold(tester, const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Connect'));
+    await tester.pump();
     await _screenshot(tester, 'start');
     await tester.tap(find.text('Connect'));
     await _waitFor(tester, find.text('What are you working on?'));
@@ -149,6 +150,24 @@ void main() {
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
     await _waitFor(tester, find.text('Add server'));
     await _screenshot(tester, 'models');
+    if (isDesktop) return;
+
+    // The least room there is: landscape, the keyboard and a long message.
+    addTearDown(() => SystemChrome.setPreferredOrientations([]));
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+    ]);
+    await _hold(tester);
+    await tester.tap(find.byType(EditableText).first);
+    await _hold(tester);
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(EditableText).first, 'line\n' * 6);
+    await _hold(tester);
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byIcon(Icons.arrow_upward_rounded).hitTestable(),
+      findsOneWidget,
+    );
   });
 }
 
