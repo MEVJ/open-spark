@@ -91,11 +91,22 @@ private network such as Tailscale.
 
 ## Install
 
-There is no ready-made download yet, so you need to build the app yourself:
+**[Download the latest version](https://github.com/MEVJ/open-spark/releases/latest)**
+and pick the file for your system:
 
-- **Android:** [build the APK](#android) and copy it to your phone.
-- **iPhone:** [install it from a Mac](#iphone) with Xcode.
-- **Windows, macOS and Linux:** [build it on that system](#windows-macos-and-linux).
+| System | File ends in | How to install |
+|---|---|---|
+| **Android** | `.apk` | Open it on your phone and allow your browser or file app to install apps |
+| **Windows** | `.exe` | Run it. If Windows warns you, choose **More info → Run anyway** |
+| **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
+| **Debian, Ubuntu** | `.deb` | `sudo apt install ./openspark-<version>.deb` |
+| **Other Linux** | `.tar.gz` | Unpack it and start `open_spark`. It needs GTK 3 and libsecret |
+| **iPhone** | `.ipa` | Needs a tool that signs it with your own Apple ID, or [build it yourself](#iphone) |
+
+The Windows, Mac and iPhone files are not signed by a registered developer,
+which is why those systems warn you. **Smart App Control** on Windows 11 blocks
+the app completely. There are no automatic updates: install a newer version over
+the old one, and your chats stay.
 
 ## Connect a server
 
@@ -166,7 +177,7 @@ You also need the Android SDK and JDK 21.
 
 ```sh
 flutter pub get
-flutter build apk --release --target-platform android-arm64
+flutter build apk --release
 ```
 
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is
