@@ -15,6 +15,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FileReader") {
       FileReader.register(with: registrar.messenger())
+      Voice.register(with: registrar.messenger())
     }
   }
 

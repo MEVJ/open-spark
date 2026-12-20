@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
+import '../data/voice.dart';
 import 'app_lock.dart';
 import 'chat_page.dart';
 import 'provider_form.dart';
@@ -34,7 +35,10 @@ class _ChatAppState extends State<ChatApp> {
   @override
   void initState() {
     super.initState();
+    voice.load();
     _lifecycle = AppLifecycleListener(
+      // The microphone is never on unless the user sees it.
+      onHide: voice.cancelListening,
       onResume: () {
         widget.state.cleanUp();
         widget.state.refreshModels();

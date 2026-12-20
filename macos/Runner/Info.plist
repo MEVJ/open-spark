@@ -32,5 +32,9 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dictate messages. Your speech is recognized on this device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turn your speech into text on this device.</string>
 </dict>
 </plist>

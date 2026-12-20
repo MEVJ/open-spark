@@ -1,6 +1,7 @@
 package io.github.mevj.openspark
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -29,6 +30,7 @@ import kotlin.math.roundToInt
 class MainActivity : FlutterFragmentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var shareChannel: MethodChannel? = null
+    private var voice: Voice? = null
 
     /** What another app shared, until the app has taken it. */
     private var shared: Intent? = null
@@ -55,6 +57,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger, worker)
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "open_spark/app")
             .apply {
                 setMethodCallHandler { call, result ->
@@ -110,7 +113,19 @@ class MainActivity : FlutterFragmentActivity() {
             }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == Voice.PERMISSION_REQUEST) {
+            voice?.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
+    }
+
     override fun onDestroy() {
+        voice?.close()
         worker.shutdown()
         super.onDestroy()
     }

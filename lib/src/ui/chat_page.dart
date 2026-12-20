@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../api/model_card.dart';
 import '../data/attachments.dart';
 import '../data/models.dart';
 import '../data/shared.dart';
+import '../data/voice.dart';
 import '../platform.dart';
 import 'app.dart';
 import 'attachment_view.dart';
@@ -187,6 +190,8 @@ class _ChatPageState extends State<ChatPage> {
     final attachments = editing?.attachments ?? _attachments;
     if (state.isBusy || _preparing > 0) return;
     if (text.trim().isEmpty && attachments.isEmpty) return;
+    // Words that are still being recognised would end up in the next message.
+    voice.cancelListening();
     // Close the phone's keyboard to make room for the reply.
     if (!isDesktop) _focus.unfocus();
     _cancelEdit();
@@ -488,6 +493,65 @@ class _JumpToLatest extends StatelessWidget {
   );
 }
 
+/// Types what the user says. Hidden if the device can't do that offline.
+class _DictateButton extends StatelessWidget {
+  const _DictateButton(this.input);
+
+  final TextEditingController input;
+
+  void _start(BuildContext context) {
+    final messenger = ScaffoldMessenger.of(context);
+    final before = input.text.trimRight();
+    voice.listen(
+      onHeard: (text) {
+        final all = before.isEmpty ? text : '$before $text';
+        input.value = TextEditingValue(
+          text: all,
+          selection: TextSelection.collapsed(offset: all.length),
+        );
+      },
+      onError: (error) => messenger.showSnackBar(
+        SnackBar(
+          content: Text(switch (error) {
+            'denied' =>
+              "To dictate, allow the microphone for Open Spark in the device's "
+                  'settings.',
+            'language' =>
+              "Offline dictation isn't installed for your language.",
+            _ => "Dictation didn't work. Try again.",
+          }),
+          action: error == 'language' && Platform.isAndroid
+              ? SnackBarAction(
+                  label: 'Download',
+                  onPressed: voice.downloadLanguage,
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: voice,
+    builder: (context, _) {
+      if (!voice.canListen) return const SizedBox.shrink();
+      return IconButton(
+        tooltip: voice.isListening ? 'Stop dictation' : 'Dictate',
+        isSelected: voice.isListening,
+        icon: const Icon(Icons.mic_none_rounded),
+        selectedIcon: Icon(
+          Icons.mic_rounded,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        onPressed: voice.isListening
+            ? voice.finishListening
+            : () => _start(context),
+      );
+    },
+  );
+}
+
 class _Composer extends StatelessWidget {
   const _Composer({
     required this.input,
@@ -598,7 +662,7 @@ class _Composer extends StatelessWidget {
       ),
     );
 
-    final field = TextField(
+    Widget fieldWith(String hint) => TextField(
       // Keeps the keyboard open when the layout changes.
       key: GlobalObjectKey(focus),
       controller: input,
@@ -607,14 +671,19 @@ class _Composer extends StatelessWidget {
       maxLines: compact ? 3 : 7,
       textCapitalization: TextCapitalization.sentences,
       style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
-      decoration: const InputDecoration(
-        hintText: 'Ask anything',
+      decoration: InputDecoration(
+        hintText: hint,
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
-        contentPadding: EdgeInsets.fromLTRB(10, 10, 10, 8),
+        contentPadding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       ),
+    );
+    final field = ListenableBuilder(
+      listenable: voice,
+      builder: (context, _) =>
+          fieldWith(voice.isListening ? 'Listening…' : 'Ask anything'),
     );
 
     final sendStyle = IconButton.styleFrom(
@@ -673,6 +742,7 @@ class _Composer extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(width: 2),
+                    _DictateButton(input),
                     if (state.isBusy)
                       IconButton(
                         tooltip: 'Stop',

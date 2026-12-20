@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/thinking.dart';
 import '../data/models.dart';
+import '../data/voice.dart';
 import '../data/plain.dart';
 import '../data/sources.dart';
 import '../tools/tools.dart';
@@ -249,6 +250,7 @@ class AssistantMessage extends StatelessWidget {
                 children: [
                   if (answer.isNotEmpty)
                     CopyButton(answer, tooltip: 'Copy reply'),
+                  if (answer.isNotEmpty) ReadAloudButton(message, answer),
                   if (isLast)
                     IconButton(
                       tooltip: 'Try again',
@@ -266,6 +268,52 @@ class AssistantMessage extends StatelessWidget {
       ),
     );
   }
+}
+
+class ReadAloudButton extends StatelessWidget {
+  const ReadAloudButton(this.message, this.text, {super.key});
+
+  final Message message;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: voice,
+    builder: (context, _) {
+      if (!voice.canSpeak) return const SizedBox.shrink();
+      final isSpeaking = identical(voice.speaking, message);
+      return IconButton(
+        tooltip: isSpeaking ? 'Stop reading' : 'Read aloud',
+        icon: Icon(
+          isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        onPressed: () {
+          final messenger = ScaffoldMessenger.of(context);
+          if (isSpeaking) {
+            voice.stopSpeaking();
+            return;
+          }
+          voice.speak(
+            message,
+            text,
+            onError: (error) => messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  error == 'voice'
+                      ? 'This device has no offline voice for this language. '
+                            "You can add one in the device's text-to-speech "
+                            'settings.'
+                      : "The reply couldn't be read aloud.",
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
 }
 
 /// The model's thinking, in a grey box that stays out of the way.

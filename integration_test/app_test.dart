@@ -10,9 +10,13 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
+import 'package:open_spark/src/data/models.dart';
+import 'package:open_spark/src/data/voice.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
+import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
+import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
 /// Runs the real app against a stand-in model server. It needs an app without
@@ -304,6 +308,103 @@ void main() {
     await state.send('thanks');
     expect(requests.length - asked, 3, reason: 'steps run once in a chat');
     state.usePreset(null);
+
+    // A project's instructions and files go along with each question.
+    state.newChat();
+    await state.saveProject(
+      const Project(id: 'p', name: 'House move', instructions: 'Be kind.'),
+    );
+    final project = state.projectOf('p')!;
+    await state.addProjectFile(
+      project,
+      Attachment.text('lease.txt', 'The notice period is three months.'),
+    );
+    await state.addProjectFile(
+      project,
+      await readAttachment(await _write('two.pdf', _pdf())),
+    );
+    state.newChat(project: project);
+    await state.send('notice period?');
+    final sent = jsonEncode(requests.last);
+    expect(sent, contains('three months'));
+    expect(sent, contains('two.pdf'));
+    expect(sent, contains('Be kind.'));
+    await _hold(tester);
+    expect(find.text('Looked in lease.txt, two.pdf'), findsOne);
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'project-chat');
+    final context = tester.element(find.byType(Navigator).first);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    expect(context.mounted, isTrue);
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const ProjectPage(id: 'p')),
+    );
+    await _waitFor(tester, find.textContaining('2 pages'));
+    await _hold(tester);
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'project');
+    navigator.pop();
+    await _hold(tester, const Duration(seconds: 1));
+
+    // Reading aloud ends by itself, with the device's own voice.
+    if (!isDesktop && voice.canSpeak) {
+      state.newChat();
+      await state.send('hello');
+      await _hold(tester);
+      await tester.tap(find.byTooltip('Read aloud').first);
+      await _hold(tester, const Duration(seconds: 1));
+      debugPrint('Speaking: ${voice.speaking != null}');
+      for (var i = 0; i < 60 && voice.speaking != null; i++) {
+        await _hold(tester, const Duration(seconds: 1));
+      }
+      expect(voice.speaking, isNull);
+    }
+    debugPrint('Voice: listen ${voice.canListen}, speak ${voice.canSpeak}');
+
+    // A backup brings back everything, including keys.
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const BackupPage()));
+    await _hold(tester, const Duration(seconds: 1));
+    await _screenshot(tester, 'backup');
+    navigator.pop();
+    final backup = await state.backUp('correct horse');
+    final chats = state.chats.length;
+    final keys = [for (final s in state.toolServers) state.apiKeyOf(s.id)];
+    expect(keys, isNot(contains('')));
+    for (final p in [...state.providers]) {
+      await state.deleteProvider(p);
+    }
+    for (final s in [...state.toolServers]) {
+      await state.deleteToolServer(s.id);
+    }
+    await state.deleteProject(project);
+    await state.deleteChat(state.chats.first);
+    await _waitFor(tester, find.text('Restore a backup'));
+    await _hold(tester, const Duration(seconds: 1));
+    await _screenshot(tester, 'onboarding-restore');
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => RestorePage(backup)),
+    );
+    await _waitFor(tester, find.byType(RestorePage));
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.enterText(find.byType(EditableText).last, 'wrong');
+    await tester.tap(find.byType(FilledButton).last);
+    await _waitFor(tester, find.textContaining('password is wrong'));
+    await _screenshot(tester, 'restore');
+    await tester.tap(find.byType(EditableText).last);
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.enterText(find.byType(EditableText).last, 'correct horse');
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byType(FilledButton).last);
+    await _waitFor(tester, find.text('Backup restored'));
+    expect(state.chats, hasLength(chats));
+    expect(state.projects.single.name, 'House move');
+    expect(await state.projectFiles(state.projects.single), hasLength(2));
+    expect([for (final s in state.toolServers) state.apiKeyOf(s.id)], keys);
+    await state.send('still works');
+    expect(jsonEncode(requests.last), contains('still works'));
+    expect(tester.takeException(), isNull);
 
     if (isDesktop) {
       state.setThemeMode(ThemeMode.dark);
