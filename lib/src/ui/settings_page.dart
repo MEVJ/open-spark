@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart';
@@ -6,6 +7,8 @@ import 'app.dart';
 import 'presets.dart';
 import 'provider_form.dart';
 import 'widgets.dart';
+
+const _reportUrl = 'https://github.com/MEVJ/open-spark/issues';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -123,6 +126,29 @@ class SettingsPage extends StatelessWidget {
                   'device and deleted after ${AppDatabase.retention.inDays} days '
                   'without activity.',
                 ),
+              ),
+            ],
+          ),
+          Section(
+            title: 'Help',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report a reply or a problem'),
+                subtitle: const Text(
+                  'Replies are made by AI and can be wrong or unsuitable. Tap '
+                  'to copy the address for reports: $_reportUrl',
+                ),
+                trailing: const Icon(Icons.copy_rounded, size: 20),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  await Clipboard.setData(
+                    const ClipboardData(text: _reportUrl),
+                  );
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Address copied')),
+                  );
+                },
               ),
             ],
           ),

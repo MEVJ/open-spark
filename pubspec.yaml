@@ -1,7 +1,7 @@
 name: open_spark
 description: "A private chat app for your own model servers."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.14.3

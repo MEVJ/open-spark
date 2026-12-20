@@ -59,6 +59,8 @@ line.
 
 ## Privacy
 
+See the [privacy policy](PRIVACY.md). In short:
+
 - No analytics, accounts or crash reporting.
 - The app connects only to servers you add.
   [`network_guard_io.dart`](lib/src/net/network_guard_io.dart) refuses every

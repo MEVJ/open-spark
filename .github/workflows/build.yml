@@ -176,6 +176,10 @@ jobs:
           Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
           Start-Sleep 3
           if (Test-Path "$folder\open_spark.exe") { throw 'Uninstalling left the app behind' }
+      - name: Build and try the Microsoft Store package
+        if: matrix.system == 'windows'
+        shell: powershell
+        run: windows\msix\build.ps1 -Test
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.system }}
