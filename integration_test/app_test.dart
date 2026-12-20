@@ -238,6 +238,24 @@ void main() {
       find.byIcon(Icons.arrow_upward_rounded).hitTestable(),
       findsOneWidget,
     );
+    final button = find.ancestor(
+      of: find.byIcon(Icons.arrow_upward_rounded),
+      matching: find.byType(IconButton),
+    );
+    final view = tester.view;
+    final screen = view.physicalSize.height / view.devicePixelRatio;
+    final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
+    expect(
+      tester.getBottomLeft(button).dy,
+      lessThanOrEqualTo(screen - keyboard),
+    );
+    expect(tester.getTopLeft(button).dy, greaterThanOrEqualTo(0));
+
+    // The title comes back with the room, and the text is still there.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _hold(tester);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.textContaining('line'), findsWidgets);
   });
 }
 
