@@ -90,7 +90,7 @@ void main() {
     }
     await state.pinChat(state.chats.first, true);
 
-    await ask('Find duplicate files in a folder with Python');
+    await ask('Find duplicate files with Python');
     await shoot('chat');
 
     final receipt = await readAttachment(await _receipt(), isPhoto: true);
@@ -415,6 +415,7 @@ Future<HttpServer> _serve() async {
           final q when q.contains('Fuji') => _fuji,
           _ => 'Here are a few ideas to start with.',
         };
+        response.bufferOutput = false;
         response.headers.set(
           'content-type',
           'text/event-stream; charset=utf-8',
