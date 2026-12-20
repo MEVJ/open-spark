@@ -42,6 +42,10 @@ foreach ($key in $values.Keys) {
 # Lets Windows pick the icon size that fits.
 $config = "$root\build\priconfig.xml"
 Invoke-Sdk makepri createconfig /cf $config /dq en-US /o
+# Keep every size in one file. By default large sizes go to a separate package.
+$xml = [xml](Get-Content $config -Raw)
+$xml.resources.RemoveChild($xml.resources.SelectSingleNode('packaging')) | Out-Null
+$xml.Save($config)
 Invoke-Sdk makepri new /pr $layout /cf $config /mn "$layout\AppxManifest.xml" /of "$layout\resources.pri" /o
 Invoke-Sdk makeappx pack /d $layout /p $package /o
 
@@ -50,7 +54,7 @@ $signed = "$root\build\test.msix"
 Copy-Item $package $signed -Force
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $Publisher -KeyUsage DigitalSignature `
   -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-Export-Certificate $certificate -FilePath "$root\build\test.cer" | Out-Null
+Export-Certificate -Cert $certificate -FilePath "$root\build\test.cer" | Out-Null
 Import-Certificate "$root\build\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 Invoke-Sdk signtool sign /fd SHA256 /sha1 $certificate.Thumbprint $signed
 Add-AppxPackage $signed
