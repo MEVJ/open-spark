@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push makes an older test run pointless.
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest

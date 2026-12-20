@@ -1,0 +1,35 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - integration_test/screenshots.dart
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev poppler-utils xvfb gnome-keyring dbus-x11
+      - run: flutter pub get
+      - run: |
+          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- bash -c '
+            echo -n test | gnome-keyring-daemon --unlock --components=secrets
+            flutter test integration_test/screenshots.dart -d linux'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-desktop
+          path: /tmp/open_spark_shots
