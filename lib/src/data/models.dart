@@ -156,7 +156,7 @@ class Preset {
   final String name;
   final String instructions;
 
-  /// Run with the first message of a chat. Empty for an ordinary reply.
+  /// Run once in a chat, with the next message. Empty for ordinary replies.
   final List<PresetStep> steps;
   final double? temperature;
 

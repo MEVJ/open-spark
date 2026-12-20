@@ -15,8 +15,8 @@ Answer with one JSON object and nothing else:
 {"name": "...", "instructions": "...", "steps": [{"title": "...", "prompt": "..."}]}
 
 - name: at most four words.
-- instructions: apply to the whole chat, such as the role, the tone, the format and what to avoid.
-- steps: prompts that run one after another. Each one sees the request and all earlier answers. Use two to $maxPresetSteps steps if the work gains from separate passes, such as plan, draft, check and final version. Otherwise use an empty list. Each prompt says exactly what to do in that step only. The last step gives the complete result.
+- instructions: apply to the whole chat, such as the role, the tone, the format and what to avoid. At most 80 words, and only what the wish needs.
+- steps: prompts that run by themselves, one right after another, before the person can reply. So a step must never ask the person anything. Each one sees the request and all earlier answers. Use two to $maxPresetSteps steps only if the wish names several stages, or is about producing one careful result. For a role, a style or a conversation, use an empty list. Each prompt is one to three short sentences and covers that step only. The last step gives the complete result and nothing else.
 - ${tools.isEmpty ? 'The model has no tools, so it cannot search the web or open links.' : 'The model can use only these tools: ${tools.join(', ')}.'}
 - Write in the language of the wish below.
 ${current == null ? '' : '''

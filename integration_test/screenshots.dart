@@ -15,6 +15,8 @@ import 'package:open_spark/src/data/models.dart';
 import 'package:open_spark/src/net/allowed_hosts.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
+import 'package:open_spark/src/ui/backup_page.dart';
+import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
 /// Takes the pictures for the README and the website: every screen in light
@@ -81,6 +83,20 @@ void main() {
     await _waitFor(tester, find.text('What are you working on?'));
     await shoot('welcome');
 
+    const move = Project(
+      id: 'move',
+      name: 'House move',
+      instructions: 'We move on 1 March. Keep answers short.',
+    );
+    await state.saveProject(move);
+    await state.saveProject(const Project(id: 'garden', name: 'Garden'));
+    for (final (name, text) in [
+      ('Rental contract.docx', _contract),
+      ('Moving company offer.txt', 'Friendly Movers, 4 hours, 2 people. ' * 30),
+    ]) {
+      await state.addProjectFile(move, Attachment.text(name, text));
+    }
+
     for (final title in [
       'Ideas for a rainy weekend',
       'Reply to the landlord',
@@ -130,6 +146,55 @@ void main() {
     await _waitFor(tester, find.text('No preset'));
     await shoot('presets');
     await tester.tapAt(const Offset(20, 60));
+    await _hold(tester, 1000);
+
+    await tester.tap(find.byTooltip('Presets'));
+    await _waitFor(tester, find.text('New preset'));
+    await tester.tap(find.text('New preset'));
+    await _waitFor(tester, find.text('Write preset'));
+    await tester.enterText(
+      find.byType(EditableText).last,
+      'Turn my notes into a blog post. Plan it first, then write it, then '
+      'make it shorter and friendlier.',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _hold(tester, 1000);
+    await shoot('preset-wish');
+    await tester.tap(find.text('Write preset'));
+    await _waitFor(tester, find.text('Change preset'));
+    await shoot('preset-draft');
+    await tester.tap(find.text('Save'));
+    await _hold(tester, 1000);
+    state.newChat();
+    unawaited(state.send('Notes: balcony tomatoes, 6 pots, too much water'));
+    await _waitFor(tester, find.textContaining('Step 3 of 3'));
+    await _hold(tester, 3000);
+    await shoot('preset-steps');
+    state.usePreset(null);
+
+    state.newChat(project: move);
+    unawaited(state.send('How much notice do I have to give?'));
+    await _hold(tester, 2500);
+    await shoot('project-chat');
+
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const ProjectPage(id: 'move')),
+    );
+    await _waitFor(tester, find.text('Rental contract.docx'));
+    await shoot('project');
+    navigator.pop();
+    await _hold(tester, 1000);
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const BackupPage()));
+    await _waitFor(tester, find.text('Save backup'));
+    await tester.enterText(find.byType(EditableText).first, 'a long password');
+    await tester.enterText(find.byType(EditableText).last, 'a long password');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _hold(tester, 1000);
+    await shoot('backup');
+    navigator.pop();
     await _hold(tester, 1000);
 
     if (!isDesktop) {
@@ -309,6 +374,39 @@ Warm, with rain on most days. **Wednesday** is the best day to be outside.
 ```
 ''';
 
+final _contract =
+    '${'The flat has three rooms and a balcony. ' * 40}\n\n'
+    'Either side can end this contract with three months of notice.';
+
+const _notice = '''
+**Three months**, according to your rental contract.
+
+To leave on 1 March, you have to give notice by **1 December**.
+''';
+
+const _blogPreset = '''
+{"name": "Notes to blog post", "instructions": "Turn my notes into a blog post. Use only what the notes say, in plain and friendly English.", "steps": [
+{"title": "Plan", "prompt": "List the main point and three short sections."},
+{"title": "Draft", "prompt": "Write the full post from the plan."},
+{"title": "Shorter and friendlier", "prompt": "Cut the draft by a third and make it warmer. Give only the final post."}]}
+''';
+
+const _plan = '''
+1. Six pots on a small balcony
+2. The mistake: too much water
+3. What to do instead
+''';
+
+const _draft = '''
+Growing tomatoes on a balcony is possible in six pots. The most common mistake is watering them too much, which harms the roots.
+''';
+
+const _post = '''
+**Six pots, one mistake**
+
+You don't need a garden to grow tomatoes. Six pots on my balcony did it! I only got one thing wrong: I watered them far too much.
+''';
+
 const _fuji = '''
 Mount Fuji is **3,776 metres** (12,388 feet) tall. It is the highest mountain in Japan.
 ''';
@@ -408,6 +506,11 @@ Future<HttpServer> _serve() async {
             question.contains('Fuji') &&
             !messages.any((m) => m['role'] == 'tool');
         final text = switch (question) {
+          final q when q.contains('Write a preset') => _blogPreset,
+          final q when q.contains('Step 1 of') => _plan,
+          final q when q.contains('Step 2 of') => _draft,
+          final q when q.contains('Step 3 of') => _post,
+          final q when q.contains('notice') => _notice,
           final q when q.contains('Python') => _code,
           final q when q.contains('spend') => _spending,
           final q when q.contains('electricity') => _electricity,

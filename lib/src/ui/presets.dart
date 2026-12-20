@@ -418,8 +418,8 @@ class _PresetPageState extends State<PresetPage> {
                       leading: const Icon(Icons.add_rounded),
                       title: const Text('Add step'),
                       subtitle: const Text(
-                        'Steps run one after another with your first message '
-                        'in a chat',
+                        'Steps run one after another with your next message, '
+                        'once in each chat',
                       ),
                       enabled: _steps.length < maxPresetSteps,
                       onTap: () => setState(() => _steps.add(_StepFields())),
