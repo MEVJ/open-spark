@@ -10,10 +10,11 @@ server.
 Enter your server's address and start chatting, on Android, iPhone, Windows,
 macOS and Linux. [How to connect a server](#connect-a-server).
 
-| | Chat and code | Models and effort | Photos and files |
-|---|:---:|:---:|:---:|
-| **Light** | <img src="docs/chat.png" width="230" alt="A chat with a thinking box and code blocks with copy buttons, in light mode"> | <img src="docs/models.png" width="230" alt="The model and effort picker, in light mode"> | <img src="docs/photo.png" width="230" alt="A photo of a chart being summarized, in light mode"> |
-| **Dark** | <img src="docs/chat-dark.png" width="230" alt="The same chat in dark mode"> | <img src="docs/models-dark.png" width="230" alt="The model and effort picker, in dark mode"> | <img src="docs/photo-dark.png" width="230" alt="The same photo summary in dark mode"> |
+**[Website](https://mevj.github.io/open-spark/)** · **[Download](https://github.com/MEVJ/open-spark/releases/latest)**
+
+| Light | Dark |
+|:---:|:---:|
+| <img src="docs/desktop/chart-light.webp" width="480" alt="Open Spark on a computer in light mode, with a chart"> | <img src="docs/desktop/chart-dark.webp" width="480" alt="The same chart in dark mode"> |
 
 ## Supported systems
 
@@ -31,9 +32,44 @@ line.
 > **Early development.** Not every server has been tried yet. Please
 > [tell us](https://github.com/MEVJ/open-spark/issues) how yours works.
 
-**Contents:** [Features](#features) · [Privacy](#privacy) ·
+**Contents:** [Tour](#tour) · [Features](#features) · [Privacy](#privacy) ·
 [Install](#install) · [Connect a server](#connect-a-server) ·
 [Build](#build) · [Development](#development) · [License](#license)
+
+## Tour
+
+The pictures follow the light or dark theme of your GitHub page. The
+[website](https://mevj.github.io/open-spark/#tour) shows both, for phones and computers.
+
+### 1. Connect your server
+
+| Add your server | Ready to chat | Settings |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/start-dark.webp"><img src="docs/phone/start-light.webp" width="250" alt="Add your server"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/welcome-dark.webp"><img src="docs/phone/welcome-light.webp" width="250" alt="Ready to chat"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/settings-dark.webp"><img src="docs/phone/settings-light.webp" width="250" alt="Settings"></picture> |
+
+### 2. Ask in your own way
+
+| Code you can copy | Model and effort | Presets |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chat-dark.webp"><img src="docs/phone/chat-light.webp" width="250" alt="Code you can copy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/models-dark.webp"><img src="docs/phone/models-light.webp" width="250" alt="Model and effort"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/presets-dark.webp"><img src="docs/phone/presets-light.webp" width="250" alt="Presets"></picture> |
+
+### 3. Add files, get charts
+
+| Ask about a photo | Charts | Weather |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/photo-dark.webp"><img src="docs/phone/photo-light.webp" width="250" alt="Ask about a photo"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chart-dark.webp"><img src="docs/phone/chart-light.webp" width="250" alt="Charts"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/weather-dark.webp"><img src="docs/phone/weather-light.webp" width="250" alt="Weather"></picture> |
+
+### 4. Give it tools, on your terms
+
+| You decide what is sent | Sources you can check | Permission for each tool |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/permission-dark.webp"><img src="docs/phone/permission-light.webp" width="250" alt="You decide what is sent"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/sources-dark.webp"><img src="docs/phone/sources-light.webp" width="250" alt="Sources you can check"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tools-dark.webp"><img src="docs/phone/tools-light.webp" width="250" alt="Permission for each tool"></picture> |
+
+### 5. Keep it yours
+
+| Your chats | Privacy and app lock | Usage |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/history-dark.webp"><img src="docs/phone/history-light.webp" width="250" alt="Your chats"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/privacy-dark.webp"><img src="docs/phone/privacy-light.webp" width="250" alt="Privacy and app lock"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/usage-dark.webp"><img src="docs/phone/usage-light.webp" width="250" alt="Usage"></picture> |
 
 ## Features
 
@@ -96,10 +132,10 @@ and pick the file for your system:
 
 | System | File ends in | How to install |
 |---|---|---|
-| **Android** | `.apk` | Open it on your phone and allow your browser or file app to install apps |
+| **Android** | `.apk` | Not ready yet. Until then, [build it yourself](#android) |
 | **Windows** | `.exe` | Run it. If Windows warns you, choose **More info → Run anyway** |
 | **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
-| **Debian, Ubuntu** | `.deb` | `sudo apt install ./openspark-<version>.deb` |
+| **Debian 13, Ubuntu 24.04** or later | `.deb` | `sudo apt install ./openspark-<version>.deb` |
 | **Other Linux** | `.tar.gz` | Unpack it and start `open_spark`. It needs GTK 3 and libsecret |
 | **iPhone** | `.ipa` | Needs a tool that signs it with your own Apple ID, or [build it yourself](#iphone) |
 
