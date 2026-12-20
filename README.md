@@ -28,7 +28,7 @@ On computers the side menu stays open, Enter sends and Shift+Enter starts a new
 line.
 
 > **Early development.** Used so far with two vLLM servers. Ollama and other
-> servers are untested. The name is a working title.
+> servers are untested.
 
 **Contents:** [Features](#features) · [Privacy](#privacy) ·
 [Install](#install) · [Connect a server](#connect-a-server) ·
