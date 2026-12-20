@@ -94,3 +94,93 @@ jobs:
         with:
           name: ios-screenshots
           path: screenshots
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: windows, runner: windows-latest, app: build/windows/x64/runner/Release}
+          - {system: macos, runner: macos-latest, app: build/macos/Build/Products/Release}
+          - {system: linux, runner: ubuntu-latest, app: build/linux/x64/release/bundle}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Install Linux libraries
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev poppler-utils xvfb gnome-keyring dbus-x11
+      - run: flutter pub get
+      - name: Test the app
+        timeout-minutes: 20
+        run: |
+          if [ "${{ matrix.system }}" = linux ]; then
+            xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- bash -c '
+              echo -n test | gnome-keyring-daemon --unlock --components=secrets
+              flutter test integration_test -d linux'
+          else
+            flutter test integration_test -d ${{ matrix.system }}
+          fi
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          for d in "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" "${RUNNER_TEMP:-/tmp}" "$HOME/Library/Containers/io.github.mevj.openspark/Data/tmp"; do
+            cp "$d"/open_spark_shots/*.png shots/ 2>/dev/null || true
+          done
+          ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.system }}
+          path: shots
+      - run: flutter build ${{ matrix.system }} --release
+      # A zip or tar keeps the files runnable, which a plain upload does not.
+      - name: Package
+        run: |
+          mkdir dist
+          case ${{ matrix.system }} in
+            windows) 7z a dist/open-spark-windows.zip "./${{ matrix.app }}/*" "-x!*.lib" ;;
+            macos) ditto -c -k --keepParent "${{ matrix.app }}/open_spark.app" dist/open-spark-macos.zip ;;
+            linux) tar czf dist/open-spark-linux.tar.gz -C "$(dirname "${{ matrix.app }}")" bundle ;;
+          esac
+      - name: Build and try the Windows installer
+        if: matrix.system == 'windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" windows\installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Start-Process dist\open-spark-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA\Programs\Open Spark"
+          if (-not (Test-Path "$folder\open_spark.exe")) { $folder = "$env:ProgramFiles\Open Spark" }
+          $app = Start-Process "$folder\open_spark.exe" -PassThru
+          Start-Sleep 10
+          $app.Refresh()
+          if ($app.HasExited) { throw "The installed app closed: $($app.ExitCode)" }
+          "Running from ${folder}: $($app.MainWindowTitle)"
+          Stop-Process $app
+          Start-Sleep 2
+          Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 3
+          if (Test-Path "$folder\open_spark.exe") { throw 'Uninstalling left the app behind' }
+      - name: Build and try the Microsoft Store package
+        if: matrix.system == 'windows'
+        shell: powershell
+        run: windows\msix\build.ps1 -Test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.system }}
+          path: dist

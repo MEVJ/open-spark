@@ -20,6 +20,12 @@ Chat Completions API, such as Ollama.
 |---|---|---|
 | **Android** | 7.0 or later | A Pixel 10a and the emulator |
 | **iOS** | 15 or later | The iPhone simulator, not yet a real iPhone |
+| **Windows** | 10 or 11, 64-bit | Automated tests only |
+| **macOS** | 12 or later | Automated tests only |
+| **Linux** | A 64-bit desktop with GTK 3 | Automated tests only |
+
+On computers the side menu stays open, Enter sends and Shift+Enter starts a new
+line.
 
 > **Early development.** Used so far with two vLLM servers. Ollama and other
 > servers are untested.
@@ -52,6 +58,8 @@ Chat Completions API, such as Ollama.
 - Tokens, speed and waiting time for each model
 
 ## Privacy
+
+See the [privacy policy](PRIVACY.md). In short:
 
 - No analytics, accounts or crash reporting.
 - The app connects only to servers you add.
@@ -128,6 +136,24 @@ app stops opening after 7 days and must be installed again.
    If the bundle identifier is taken, change it to your own.
 3. Connect the iPhone, turn on **Settings → Privacy & Security → Developer
    Mode**, and run `flutter run --release`.
+
+### Windows, macOS and Linux
+
+Build on the system you want to run the app on:
+
+```sh
+flutter pub get
+flutter build windows --release   # or macos, or linux
+```
+
+- **Windows** needs Visual Studio with the C++ desktop tools. For a setup file,
+  install [Inno Setup](https://jrsoftware.org/isinfo.php) and run
+  `iscc windows\installer.iss`. The app is not signed, so Smart App Control
+  blocks it.
+- **macOS** needs Xcode.
+- **Linux** needs `clang cmake ninja-build pkg-config libgtk-3-dev
+  libsecret-1-dev`. Reading PDFs needs `poppler-utils`, and saving API keys
+  needs a keyring such as GNOME Keyring.
 
 ## Development
 

@@ -29,7 +29,7 @@ class OnboardingPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Chats are saved on this phone. The app only talks to the '
+                  'Chats are saved on this device. The app only talks to the '
                   'servers you add.',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: colors.onSurfaceVariant,

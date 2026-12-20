@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
+import '../platform.dart';
 import 'app.dart';
 import 'settings_page.dart';
 import 'widgets.dart';
 
+/// The menu. It slides in on phones and is always open on computers.
 class HistoryDrawer extends StatefulWidget {
   const HistoryDrawer({super.key});
 
@@ -23,6 +25,10 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
         : await AppScope.of(context).search(query);
     // A slower, older search must not overwrite a newer one.
     if (mounted && query == _query) setState(() => _matches = found);
+  }
+
+  void _close() {
+    if (!isDesktop) Navigator.pop(context);
   }
 
   static String _section(DateTime date) {
@@ -115,7 +121,7 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
         ),
         onTap: () {
           state.openChat(chat);
-          Navigator.pop(context);
+          _close();
         },
       ),
     );
@@ -131,99 +137,98 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
         if (matches == null || matches.contains(chat.id)) chat,
     ];
 
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
-              child: Row(
-                spacing: 10,
-                children: [
-                  const AppMark(),
-                  Text(
-                    'Open Spark',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
+    final menu = SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
+            child: Row(
+              spacing: 10,
+              children: [
+                const AppMark(),
+                Text(
+                  'Open Spark',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('New chat'),
-                onPressed: () {
-                  state.newChat();
-                  Navigator.pop(context);
-                },
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: TextField(
-                onChanged: _search,
-                decoration: const InputDecoration(
-                  hintText: 'Search chats',
-                  prefixIcon: Icon(Icons.search_rounded, size: 20),
-                  isDense: true,
-                ),
-              ),
-            ),
-            Expanded(
-              child: chats.isEmpty
-                  ? Center(
-                      child: Text(
-                        matches == null ? 'No chats yet' : 'Nothing found',
-                        style: TextStyle(color: grey),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: chats.length,
-                      itemBuilder: (context, i) {
-                        final section = _section(chats[i].updatedAt);
-                        if (i > 0 &&
-                            section == _section(chats[i - 1].updatedAt)) {
-                          return _tile(chats[i]);
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 22,
-                                top: 18,
-                                bottom: 6,
-                              ),
-                              child: Text(
-                                section,
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ),
-                            _tile(chats[i]),
-                          ],
-                        );
-                      },
-                    ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Settings'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-                );
+              icon: const Icon(Icons.add_rounded, size: 20),
+              label: const Text('New chat'),
+              onPressed: () {
+                state.newChat();
+                _close();
               },
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: TextField(
+              onChanged: _search,
+              decoration: const InputDecoration(
+                hintText: 'Search chats',
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
+                isDense: true,
+              ),
+            ),
+          ),
+          Expanded(
+            child: chats.isEmpty
+                ? Center(
+                    child: Text(
+                      matches == null ? 'No chats yet' : 'Nothing found',
+                      style: TextStyle(color: grey),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: chats.length,
+                    itemBuilder: (context, i) {
+                      final section = _section(chats[i].updatedAt);
+                      if (i > 0 &&
+                          section == _section(chats[i - 1].updatedAt)) {
+                        return _tile(chats[i]);
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              left: 22,
+                              top: 18,
+                              bottom: 6,
+                            ),
+                            child: Text(
+                              section,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ),
+                          _tile(chats[i]),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Settings'),
+            onTap: () {
+              _close();
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+              );
+            },
+          ),
+        ],
       ),
     );
+    return isDesktop ? SizedBox(width: 280, child: menu) : Drawer(child: menu);
   }
 }

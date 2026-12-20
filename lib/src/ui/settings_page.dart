@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart';
@@ -6,6 +7,8 @@ import 'app.dart';
 import 'presets.dart';
 import 'provider_form.dart';
 import 'widgets.dart';
+
+const _reportUrl = 'https://github.com/MEVJ/open-spark/issues';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -72,7 +75,7 @@ class SettingsPage extends StatelessWidget {
                   spacing: 8,
                   children: [
                     for (final (mode, label, icon) in const [
-                      (ThemeMode.system, 'Device', Icons.phone_android_rounded),
+                      (ThemeMode.system, 'Device', Icons.devices_rounded),
                       (ThemeMode.light, 'Light', Icons.light_mode_outlined),
                       (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
                     ])
@@ -98,7 +101,7 @@ class SettingsPage extends StatelessWidget {
                 subtitle: Text(
                   state.toolsEnabled && state.toolsUnsupported
                       ? "The current model's server has tool calling turned off."
-                      : 'Calculator, date and time. They run on this phone.',
+                      : 'Calculator, date and time. They run on this device.',
                 ),
                 value: state.toolsEnabled,
                 onChanged: state.setToolsEnabled,
@@ -120,9 +123,32 @@ class SettingsPage extends StatelessWidget {
                 title: const Text('Privacy'),
                 subtitle: Text(
                   'No analytics. Chats, files and usage are saved only on this '
-                  'phone and deleted after ${AppDatabase.retention.inDays} days '
+                  'device and deleted after ${AppDatabase.retention.inDays} days '
                   'without activity.',
                 ),
+              ),
+            ],
+          ),
+          Section(
+            title: 'Help',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report a reply or a problem'),
+                subtitle: const Text(
+                  'Replies are made by AI and can be wrong or unsuitable. Tap '
+                  'to copy the address for reports: $_reportUrl',
+                ),
+                trailing: const Icon(Icons.copy_rounded, size: 20),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  await Clipboard.setData(
+                    const ClipboardData(text: _reportUrl),
+                  );
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Address copied')),
+                  );
+                },
               ),
             ],
           ),
