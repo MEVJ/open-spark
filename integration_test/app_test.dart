@@ -178,10 +178,16 @@ void main() {
     await tester.tap(find.text('Ask first').last);
     await _hold(tester, const Duration(seconds: 1));
     expect(state.toolServers.single.toolsOn, 1);
-    for (var i = 0; i < 2; i++) {
-      await tester.pageBack();
-      await _hold(tester, const Duration(seconds: 1));
-    }
+    // Changing the connection leads back to the tools, and Done to settings.
+    await tester.tap(find.text('Address and key'));
+    await _waitFor(tester, find.text('Connect'));
+    await tester.tap(find.text('Connect'));
+    await _waitFor(tester, find.text('Done'));
+    expect(state.toolServers.single.toolsOn, 1);
+    await tester.tap(find.text('Done'));
+    await _waitFor(tester, find.byType(SettingsPage));
+    await tester.pageBack();
+    await _hold(tester, const Duration(seconds: 1));
     // The settings took the focus away.
     await tester.tap(find.byType(EditableText).last);
     await _hold(tester, const Duration(seconds: 1));
@@ -192,12 +198,14 @@ void main() {
     expect(toolCalls, isEmpty, reason: 'nothing is sent before the answer');
     await _hold(tester);
     await _screenshot(tester, 'tool-request');
-    await tester.tap(find.text('Allow once'));
+    // The stand-in model uses the tool twice, but this is asked only once.
+    await tester.tap(find.text('Allow for this reply'));
     await _waitFor(
       tester,
       find.textContaining('You said: found cats', findRichText: true),
     );
     expect(toolCalls, [
+      {'query': 'cats'},
       {'query': 'cats'},
     ]);
     expect(tester.takeException(), isNull);
@@ -338,7 +346,11 @@ Future<HttpServer> _startServer(
           : (content as List).firstWhere((p) => p['type'] == 'text')['text'];
       response.headers.set('content-type', 'text/event-stream');
       final tools = json['tools'] as List?;
-      final wantsTool = tools != null && text == 'use the tool';
+      final messages = json['messages']! as List;
+      final wantsTool =
+          tools != null &&
+          messages.any((m) => (m as Map)['content'] == 'use the tool') &&
+          messages.where((m) => (m as Map)['role'] == 'tool').length < 2;
       for (final delta in [
         if (wantsTool)
           {

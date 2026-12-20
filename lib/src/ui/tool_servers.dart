@@ -42,16 +42,16 @@ class _ToolServerPageState extends State<ToolServerPage> {
     }
   }
 
-  Future<void> _save(String name, String url, String apiKey) async {
+  Future<void> _add(String name, String url, String apiKey) async {
     final server = await AppScope.of(context)
-        .saveToolServer(id: _id, name: name, url: url, apiKey: apiKey);
+        .saveToolServer(name: name, url: url, apiKey: apiKey);
     if (mounted) setState(() => _id = server.id);
   }
 
   Future<void> _addFound(ToolServer server) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await _save(
+      await _add(
         server.name,
         server.url,
         AppScope.of(context).apiKeyOf(server.id),
@@ -65,11 +65,6 @@ class _ToolServerPageState extends State<ToolServerPage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final server = state.toolServer(_id);
-    final theme = Theme.of(context);
-    final quiet = TextStyle(
-      fontSize: 13,
-      color: theme.colorScheme.onSurfaceVariant,
-    );
     return Scaffold(
       appBar: AppBar(
         title: Text(server?.name ?? 'Add tool server'),
@@ -87,89 +82,101 @@ class _ToolServerPageState extends State<ToolServerPage> {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: [
-          if (server != null) ...[
-            if (state.toolErrors[server.id] case final error?)
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 16),
-                child: Text(
-                  error,
-                  style: TextStyle(color: theme.colorScheme.error),
+        children: server == null
+            ? [
+                if (_found.isNotEmpty)
+                  Section(
+                    title: 'Found on your servers',
+                    children: [
+                      for (final found in _found)
+                        ListTile(
+                          leading: const Icon(Icons.build_outlined),
+                          title: Text(found.name),
+                          subtitle: Text(_count(found.tools.length)),
+                          trailing: const Icon(Icons.add_rounded),
+                          onTap: () => _addFound(found),
+                        ),
+                    ],
+                  ),
+                _ToolServerForm(onConnect: _add),
+              ]
+            : _tools(context, server),
+      ),
+    );
+  }
+
+  List<Widget> _tools(BuildContext context, ToolServer server) {
+    final state = AppScope.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final error = state.toolErrors[server.id];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 16),
+        child: Text(
+          server.tools.isEmpty
+              ? 'This server has no tools.'
+              : 'Tools are off until you turn them on. “Ask first” shows you '
+                    'what would be sent to this server.',
+          style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+        ),
+      ),
+      if (server.tools.isNotEmpty)
+        Section(
+          title: 'Tools',
+          children: [
+            if (server.tools.length > 1)
+              ListTile(
+                title: const Text('All tools'),
+                trailing: _AccessMenu(
+                  value: _shared(server),
+                  onChanged: (v) => state.setToolAccess(server.id, v),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 16),
-              child: Text(
-                server.tools.isEmpty
-                    ? 'This server has no tools.'
-                    : 'Tools are off until you turn them on. “Ask first” shows '
-                          'you each request before it is sent to this server.',
-                style: quiet,
-              ),
-            ),
-            if (server.tools.isNotEmpty)
-              Section(
-                title: 'Tools',
-                children: [
-                  if (server.tools.length > 1)
-                    ListTile(
-                      title: const Text('All tools'),
-                      trailing: _AccessMenu(
-                        value: _shared(server),
-                        onChanged: (v) => state.setToolAccess(server.id, v),
+            for (final tool in server.tools)
+              ListTile(
+                title: Text(tool.label),
+                subtitle: tool.description.isEmpty
+                    ? null
+                    : Text(
+                        tool.description,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  for (final tool in server.tools)
-                    ListTile(
-                      title: Text(tool.label),
-                      subtitle: tool.description.isEmpty
-                          ? null
-                          : Text(
-                              tool.description,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                      trailing: _AccessMenu(
-                        value: server.accessOf(tool),
-                        onChanged: (v) =>
-                            state.setToolAccess(server.id, v, tool),
-                      ),
-                    ),
-                ],
+                trailing: _AccessMenu(
+                  value: server.accessOf(tool),
+                  onChanged: (v) => state.setToolAccess(server.id, v, tool),
+                ),
               ),
           ],
-          if (server == null && _found.isNotEmpty)
-            Section(
-              title: 'Found on your servers',
-              children: [
-                for (final found in _found)
-                  ListTile(
-                    leading: const Icon(Icons.build_outlined),
-                    title: Text(found.name),
-                    subtitle: Text(_count(found.tools.length)),
-                    trailing: const Icon(Icons.add_rounded),
-                    onTap: () => _addFound(found),
-                  ),
-              ],
+        ),
+      Section(
+        children: [
+          ListTile(
+            leading: Icon(
+              error == null ? Icons.link_rounded : Icons.cloud_off_outlined,
             ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ConnectForm(
-              key: ValueKey(server?.id),
-              url: server?.url ?? '',
-              name: server?.name ?? '',
-              apiKey: server == null ? '' : state.apiKeyOf(server.id),
-              hint: 'http://192.168.1.10:3000',
-              nameHint: "The server's own name",
-              note:
-                  'Works with MCP servers and gateways that have a web address. '
-                  'The app finds the path and the tools by itself.',
-              onConnect: _save,
+            title: const Text('Address and key'),
+            subtitle: Text(
+              error ?? server.url,
+              style: error == null ? null : TextStyle(color: colors.error),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: colors.onSurfaceVariant,
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => _ConnectionPage(server)),
             ),
           ),
         ],
       ),
-    );
+      FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Done'),
+      ),
+    ];
   }
 
   /// The setting that all tools have in common, if any.
@@ -177,6 +184,58 @@ class _ToolServerPageState extends State<ToolServerPage> {
     final values = {for (final t in server.tools) server.accessOf(t)};
     return values.length == 1 ? values.single : null;
   }
+}
+
+/// Changes a saved server's address, key or name.
+class _ConnectionPage extends StatelessWidget {
+  const _ConnectionPage(this.server);
+
+  final ToolServer server;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Address and key')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _ToolServerForm(
+          server: server,
+          onConnect: (name, url, apiKey) async {
+            await AppScope.of(context).saveToolServer(
+              id: server.id,
+              name: name,
+              url: url,
+              apiKey: apiKey,
+            );
+            if (context.mounted) Navigator.pop(context);
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+class _ToolServerForm extends StatelessWidget {
+  const _ToolServerForm({this.server, required this.onConnect});
+
+  final ToolServer? server;
+  final Future<void> Function(String name, String url, String apiKey) onConnect;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: ConnectForm(
+      url: server?.url ?? '',
+      name: server?.name ?? '',
+      apiKey: server == null ? '' : AppScope.of(context).apiKeyOf(server!.id),
+      hint: 'http://192.168.1.10:3000',
+      nameHint: "The server's own name",
+      note:
+          'Works with MCP servers and gateways that have a web address. The '
+          'app finds the path and the tools by itself.',
+      onConnect: onConnect,
+    ),
+  );
 }
 
 String _count(int n) => n == 1 ? '1 tool' : '$n tools';
@@ -236,7 +295,9 @@ class ToolRequestCard extends StatelessWidget {
           Text('Allow ${tool.label}?', style: theme.textTheme.titleSmall),
           const SizedBox(height: 2),
           Text(
-            'This is sent to ${server.name} (${Uri.parse(server.url).host}).',
+            'This is sent to ${server.name} (${Uri.parse(server.url).host}). '
+            '“Allow for this reply” also covers its other tools set to '
+            '“Ask first”.',
             style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
           ),
           if (arguments.isNotEmpty)
@@ -267,15 +328,12 @@ class ToolRequestCard extends StatelessWidget {
                 child: const Text("Don't allow"),
               ),
               TextButton(
-                onPressed: () {
-                  state.setToolAccess(server.id, ToolAccess.always, tool);
-                  state.answerTool(true);
-                },
-                child: const Text('Always allow'),
-              ),
-              FilledButton(
                 onPressed: () => state.answerTool(true),
                 child: const Text('Allow once'),
+              ),
+              FilledButton(
+                onPressed: () => state.answerTool(true, forReply: true),
+                child: const Text('Allow for this reply'),
               ),
             ],
           ),

@@ -68,6 +68,9 @@ class AppState extends ChangeNotifier {
   /// Shown until the user answers it or stops the reply.
   ToolRequest? toolRequest;
 
+  /// Tool servers the user trusts until the current reply ends.
+  final Set<String> _allowedForReply = {};
+
   /// The tool at work now.
   String? activeTool;
   ThemeMode themeMode = ThemeMode.system;
@@ -444,10 +447,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Answers the waiting [toolRequest].
-  void answerTool(bool allow) {
+  /// Answers the waiting [toolRequest]. [forReply] also allows the server's
+  /// other tools that ask first, until this reply ends.
+  void answerTool(bool allow, {bool forReply = false}) {
     final request = toolRequest;
     if (request == null) return;
+    if (allow && forReply) _allowedForReply.add(request.server.id);
     toolRequest = null;
     request._answer.complete(allow);
     notifyListeners();
@@ -475,7 +480,7 @@ class AppState extends ChangeNotifier {
     } on Object {
       return 'Error: arguments must be a JSON object.';
     }
-    if (access == ToolAccess.ask) {
+    if (access == ToolAccess.ask && !_allowedForReply.contains(server.id)) {
       final request = toolRequest = ToolRequest(server, tool, arguments);
       notifyListeners();
       final allowed = await Future.any([
@@ -696,6 +701,7 @@ class AppState extends ChangeNotifier {
     }
 
     _running = chat;
+    _allowedForReply.clear();
     final cancel = _cancel = CancelToken();
     notifyListeners();
 
