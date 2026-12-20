@@ -197,10 +197,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await _waitFor(tester, find.text('Allow Look up?'));
     expect(toolCalls, isEmpty, reason: 'nothing is sent before the answer');
+    expect(find.textContaining('Query\ncats', findRichText: true), findsOne);
     await _hold(tester);
     await _screenshot(tester, 'tool-request');
     // The stand-in model uses the tool twice, but this is asked only once.
-    await tester.tap(find.text('Allow for this reply'));
+    await tester.tap(find.text('This reply'));
     await _waitFor(
       tester,
       find.textContaining('You said: found cats', findRichText: true),

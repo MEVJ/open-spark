@@ -32,7 +32,7 @@ include parts of your chat, and your key for that server. With **Ask first** you
 see this before it is sent. The result goes to your model server. Tools can pass
 data on, for example to a search engine. To suggest tools, the app may also ask
 the model servers you added whether they offer any.
-If you choose **Allow for this reply**, that server's tools are not asked about
+If you choose **This reply**, that server's tools are not asked about
 again until the reply ends.
 
 Links open in your browser only after you confirm the address. When you share a

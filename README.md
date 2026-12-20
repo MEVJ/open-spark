@@ -58,7 +58,8 @@ line.
 **Tools**
 - Connects to [MCP](https://modelcontextprotocol.io) servers and gateways that
   have a web address. Enter the address and the app finds the tools
-- Every tool is off at first. Set each one to **Ask first** or **Always**
+- Every tool is off at first. Set each one to **Ask first** or **Always**. When
+  asked, you see in plain words what would be sent, and to whom
 - A calculator and the date and time, which run on your device
 
 **Files**

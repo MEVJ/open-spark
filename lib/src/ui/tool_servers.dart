@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../api/openai_client.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../data/plain.dart';
 import 'app.dart';
 import 'provider_form.dart';
 import 'widgets.dart';
@@ -275,6 +274,34 @@ class ToolRequestCard extends StatelessWidget {
 
   final ToolRequest request;
 
+  Widget _answer(
+    String text,
+    VoidCallback onPressed,
+    Widget Function({
+      required VoidCallback? onPressed,
+      required Widget child,
+      ButtonStyle? style,
+    })
+    button,
+  ) => Expanded(
+    child: button(
+      onPressed: onPressed,
+      style: const ButtonStyle(
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+        minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+      ),
+      // Shrinks rather than breaking when the phone uses very large text.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          maxLines: 1,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -295,8 +322,9 @@ class ToolRequestCard extends StatelessWidget {
           Text('Allow ${tool.label}?', style: theme.textTheme.titleSmall),
           const SizedBox(height: 2),
           Text(
-            'This is sent to ${server.name} (${Uri.parse(server.url).host}). '
-            '“Allow for this reply” also covers its other tools set to '
+            '${arguments.isEmpty ? 'This asks' : 'This is sent to'} '
+            '${server.name} (${Uri.parse(server.url).host}). '
+            '“This reply” also covers its other tools set to '
             '“Ask first”.',
             style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
           ),
@@ -311,29 +339,46 @@ class ToolRequestCard extends StatelessWidget {
               child: SingleChildScrollView(
                 primary: false,
                 padding: const EdgeInsets.all(10),
-                child: SelectableText(
-                  const JsonEncoder.withIndent('  ').convert(arguments),
-                  style: const TextStyle(fontSize: 13, height: 1.4),
+                child: SelectableText.rich(
+                  TextSpan(
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      color: colors.onSurface,
+                    ),
+                    children: [
+                      for (final (i, (name, value)) in plainArguments(
+                        arguments,
+                      ).indexed) ...[
+                        TextSpan(
+                          text: '${i == 0 ? '' : '\n'}$name\n',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        TextSpan(text: value),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
           const SizedBox(height: 10),
-          OverflowBar(
-            alignment: MainAxisAlignment.end,
-            overflowAlignment: OverflowBarAlignment.end,
+          // Equal widths, so that all three fit next to each other on a phone.
+          Row(
             spacing: 8,
             children: [
-              TextButton(
-                onPressed: () => state.answerTool(false),
-                child: const Text("Don't allow"),
+              _answer(
+                "Don't allow",
+                () => state.answerTool(false),
+                OutlinedButton.new,
               ),
-              TextButton(
-                onPressed: () => state.answerTool(true),
-                child: const Text('Allow once'),
-              ),
-              FilledButton(
-                onPressed: () => state.answerTool(true, forReply: true),
-                child: const Text('Allow for this reply'),
+              _answer('Once', () => state.answerTool(true), OutlinedButton.new),
+              _answer(
+                'This reply',
+                () => state.answerTool(true, forReply: true),
+                FilledButton.new,
               ),
             ],
           ),

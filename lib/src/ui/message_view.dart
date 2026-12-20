@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/thinking.dart';
 import '../data/models.dart';
+import '../data/plain.dart';
 import '../data/sources.dart';
 import '../tools/tools.dart';
 import 'app.dart';
@@ -406,6 +409,21 @@ class _ToolStepView extends StatefulWidget {
 class _ToolStepViewState extends State<_ToolStepView> {
   bool _open = false;
 
+  static String _sent(String arguments) {
+    try {
+      final json = jsonDecode(arguments);
+      if (json is Map) {
+        if (json.isEmpty) return 'Nothing';
+        return [
+          for (final (name, value) in plainArguments(json)) '$name: $value',
+        ].join('\n');
+      }
+    } on FormatException {
+      // The model wrote something else, which is shown as it is.
+    }
+    return arguments.isEmpty ? 'Nothing' : arguments;
+  }
+
   @override
   Widget build(BuildContext context) {
     final step = widget.step;
@@ -432,8 +450,8 @@ class _ToolStepViewState extends State<_ToolStepView> {
                 child: _open
                     ? SelectionArea(
                         child: Text(
-                          '$label\n\nSent: ${step.arguments}\n\n'
-                          'Received: ${step.result}',
+                          '$label\n\nSent\n${_sent(step.arguments)}\n\n'
+                          'Received\n${step.result}',
                           style: style,
                         ),
                       )
