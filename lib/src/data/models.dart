@@ -125,12 +125,29 @@ class Selection {
   );
 }
 
-/// A saved way of working: instructions, plus optionally a model and effort.
+/// One of a preset's prompts, which run one after another.
+class PresetStep {
+  const PresetStep({this.title = '', required this.prompt});
+
+  final String title;
+  final String prompt;
+
+  Json toJson() => {'title': title, 'prompt': prompt};
+
+  factory PresetStep.fromJson(Json j) => PresetStep(
+    title: j['title'] as String? ?? '',
+    prompt: j['prompt'] as String,
+  );
+}
+
+/// A saved way of working: instructions and steps, plus optionally a model and
+/// effort.
 class Preset {
   const Preset({
     required this.id,
     required this.name,
     this.instructions = '',
+    this.steps = const [],
     this.temperature,
     this.selection,
   });
@@ -138,6 +155,9 @@ class Preset {
   final String id;
   final String name;
   final String instructions;
+
+  /// Run with the first message of a chat. Empty for an ordinary reply.
+  final List<PresetStep> steps;
   final double? temperature;
 
   /// Null keeps whatever model is in use.
@@ -147,6 +167,7 @@ class Preset {
     'id': id,
     'name': name,
     'instructions': instructions,
+    'steps': [for (final s in steps) s.toJson()],
     'temperature': temperature,
     'selection': selection?.toJson(),
   };
@@ -155,6 +176,10 @@ class Preset {
     id: j['id'] as String,
     name: j['name'] as String,
     instructions: j['instructions'] as String? ?? '',
+    steps: [
+      for (final s in j['steps'] as List? ?? const [])
+        PresetStep.fromJson((s as Map).cast()),
+    ],
     temperature: (j['temperature'] as num?)?.toDouble(),
     selection: j['selection'] is Map
         ? Selection.fromJson((j['selection'] as Map).cast())
@@ -226,6 +251,7 @@ class Message {
     this.error,
     List<ToolStep>? tools,
     this.attachments = const [],
+    this.step,
   }) : tools = tools ?? [];
 
   final bool isUser;
@@ -238,12 +264,16 @@ class Message {
   final List<ToolStep> tools;
   List<Attachment> attachments;
 
+  /// Set if a preset sent this message and not the user: 'Step 1 of 3: Plan'.
+  final String? step;
+
   Json toRow() => {
     'is_user': isUser ? 1 : 0,
     'text': text,
     'reasoning': reasoning,
     'thinking_ms': thinkingMs,
     'error': error,
+    'step': step,
     'tools': jsonEncode([
       for (final t in tools) [t.name, t.arguments, t.result],
     ]),
@@ -255,6 +285,7 @@ class Message {
     reasoning: r['reasoning'] as String,
     thinkingMs: r['thinking_ms'] as int?,
     error: r['error'] as String?,
+    step: r['step'] as String?,
     tools: [
       for (final t in jsonDecode(r['tools'] as String) as List)
         ToolStep(t[0] as String, t[1] as String, t[2] as String),

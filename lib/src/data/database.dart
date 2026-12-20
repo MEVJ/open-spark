@@ -21,7 +21,7 @@ class AppDatabase {
     final db = await factory.openDatabase(
       path ?? p.join(await factory.getDatabasesPath(), 'chat.db'),
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
@@ -36,6 +36,9 @@ class AppDatabase {
             await db.execute(
               'ALTER TABLE chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
             );
+          }
+          if (from < 4) {
+            await db.execute('ALTER TABLE messages ADD COLUMN step TEXT');
           }
         },
       ),
@@ -79,6 +82,7 @@ class AppDatabase {
       reasoning TEXT NOT NULL,
       thinking_ms INTEGER,
       error TEXT,
+      step TEXT,
       tools TEXT NOT NULL,
       PRIMARY KEY (chat_id, position)
     )''',

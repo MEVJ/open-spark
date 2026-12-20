@@ -52,7 +52,7 @@ void main() {
     expect((await db.usage()).single.replies, 1);
   });
 
-  test('keeps pinned chats, also after an update from version 2', () async {
+  test('keeps pinned chats, also after an update from version 1', () async {
     final chat = await add('old', 90);
     await db.putChat(chat..isPinned = true);
     await db.deleteExpired(now: now);
@@ -67,18 +67,30 @@ void main() {
     final old = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 2,
-        onCreate: (db, _) => db.execute(
-          'CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, '
-          'updated_at INTEGER NOT NULL, provider_id TEXT, model TEXT, '
-          'effort TEXT, preset_id TEXT)',
-        ),
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, '
+            'updated_at INTEGER NOT NULL, provider_id TEXT, model TEXT, '
+            'effort TEXT, preset_id TEXT)',
+          );
+          await db.execute(
+            'CREATE TABLE messages (chat_id TEXT NOT NULL REFERENCES chats '
+            '(id) ON DELETE CASCADE, position INTEGER NOT NULL, is_user '
+            'INTEGER NOT NULL, text TEXT NOT NULL, reasoning TEXT NOT NULL, '
+            'thinking_ms INTEGER, error TEXT, tools TEXT NOT NULL, '
+            'PRIMARY KEY (chat_id, position))',
+          );
+        },
       ),
     );
     await old.insert('chats', {'id': 'a', 'title': 'A', 'updated_at': 1});
     await old.close();
     final updated = await AppDatabase.open(databaseFactoryFfi, path: path);
     expect((await updated.chats()).single.isPinned, isFalse);
+    final step = Message(isUser: true, text: 'Plan', step: 'Step 1 of 2');
+    await updated.putMessage('a', 0, step);
+    expect((await updated.messages('a')).single.step, 'Step 1 of 2');
     await updated.close();
   });
 

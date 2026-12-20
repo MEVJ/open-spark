@@ -269,6 +269,42 @@ void main() {
       await _hold(tester, const Duration(seconds: 1));
     }
 
+    // The model writes a preset with steps, which then run one after another.
+    state.newChat();
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Presets'));
+    await _waitFor(tester, find.text('New preset'));
+    await tester.tap(find.text('New preset'));
+    await _waitFor(tester, find.text('Write preset'));
+    await _screenshot(tester, 'preset-wish');
+    await tester.enterText(find.byType(EditableText).last, 'a blog post');
+    await tester.tap(find.text('Write preset'));
+    await _waitFor(tester, find.text('Change preset'));
+    expect(find.text('Blog writer'), findsOne);
+    expect(find.text('Step 2'), findsOne);
+    expect(tester.takeException(), isNull);
+    await _hold(tester);
+    await _screenshot(tester, 'preset-draft');
+    await tester.tap(find.text('Save'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.preset?.steps, hasLength(2));
+    final asked = requests.length;
+    await state.send('my notes');
+    await _hold(tester);
+    expect(find.text('Step 2 of 2: Shorten'), findsOne);
+    expect(state.isBusy, isFalse);
+    expect(requests.length - asked, 2);
+    expect(
+      [for (final m in requests.last['messages']! as List) (m as Map)['role']]
+          .skipWhile((role) => role == 'system'),
+      ['user', 'assistant', 'user'],
+    );
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'preset-steps');
+    await state.send('thanks');
+    expect(requests.length - asked, 3, reason: 'steps run once in a chat');
+    state.usePreset(null);
+
     if (isDesktop) {
       state.setThemeMode(ThemeMode.dark);
       await _hold(tester, const Duration(seconds: 1));
@@ -464,8 +500,17 @@ Future<HttpServer> _startServer(
           }
         else ...[
           {'reasoning_content': 'Thinking it over.'},
-          {'content': 'You said: '},
-          {'content': '$text'},
+          if ('$text'.startsWith('Write a preset'))
+            {
+              'content':
+                  '{"name": "Blog writer", "instructions": "Be brief.", '
+                  '"steps": [{"title": "Draft", "prompt": "Write it."}, '
+                  '{"title": "Shorten", "prompt": "Halve it."}]}',
+            }
+          else ...[
+            {'content': 'You said: '},
+            {'content': '$text'},
+          ],
         ],
       ]) {
         response.write(

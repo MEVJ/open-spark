@@ -91,7 +91,10 @@ The pictures follow the light or dark theme of your GitHub page. The
 - One picker for model and thinking effort. The app finds out which
   effort levels a model accepts and offers only those. If the
   server can't tell, it goes by the model's name and may offer no choice
-- Presets with instructions, temperature and an optional fixed model
+- Presets with instructions, temperature and an optional fixed model. Describe
+  what you want and your model writes the preset, or write it yourself
+- Presets can have steps, such as plan, draft and check, which run one after
+  another with your first message
 
 **Tools**
 - Connects to [MCP](https://modelcontextprotocol.io) servers and gateways that

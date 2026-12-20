@@ -101,6 +101,65 @@ class UserMessage extends StatelessWidget {
   }
 }
 
+/// Where a preset's next step begins. Tapping it shows the step's prompt.
+class StepMarker extends StatefulWidget {
+  const StepMarker(this.title, this.prompt, {super.key});
+
+  final String title;
+  final String prompt;
+
+  @override
+  State<StepMarker> createState() => _StepMarkerState();
+}
+
+class _StepMarkerState extends State<StepMarker> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final grey = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              const Divider(height: 9),
+              Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: theme.textTheme.labelMedium,
+                    ),
+                  ),
+                  Icon(
+                    _open ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: grey,
+                  ),
+                ],
+              ),
+              if (_open)
+                Text(
+                  widget.prompt,
+                  style: TextStyle(fontSize: 14, height: 1.5, color: grey),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class AssistantMessage extends StatelessWidget {
   const AssistantMessage(
     this.message, {

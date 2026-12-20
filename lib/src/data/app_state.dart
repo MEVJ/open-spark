@@ -15,6 +15,7 @@ import 'cards.dart';
 import 'database.dart';
 import 'export.dart';
 import 'models.dart';
+import 'preset_draft.dart';
 
 /// A tool call that waits for the user's answer.
 class ToolRequest {
@@ -84,12 +85,15 @@ class AppState extends ChangeNotifier {
   bool appLock = false;
 
   Chat? _running;
+
+  /// True from the first to the last step of a preset.
+  bool _inSteps = false;
   CancelToken? _cancel;
   Timer? _paint;
 
   Selection get selection => _selection;
   Preset? get preset => presets.where((p) => p.id == _presetId).firstOrNull;
-  bool get isBusy => _running != null;
+  bool get isBusy => _running != null || _inSteps;
   bool isGenerating(Chat? chat) => chat != null && identical(chat, _running);
 
   ModelCard get card => cardFor(_selection.providerId, _selection.model);
@@ -575,6 +579,65 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Lets the chosen model write a preset, or change [current].
+  Future<Preset> draftPreset(
+    String wish, {
+    Preset? current,
+    required CancelToken cancel,
+  }) async {
+    final provider = providers
+        .where((p) => p.id == _selection.providerId)
+        .firstOrNull;
+    final model = _selection.model;
+    if (provider == null || model == null) {
+      throw const ApiException('Choose a model first.');
+    }
+    final prompt = presetPrompt(
+      wish,
+      current: current,
+      tools: [
+        for (final (_, tool) in toolsTurnedOn(toolServers).values) tool.label,
+      ],
+    );
+    final client = _client(provider);
+    try {
+      final messages = [ApiMessage('user', prompt)];
+      for (var attempt = 0; attempt < 2 && !cancel.isCancelled; attempt++) {
+        final text = StringBuffer();
+        await for (final delta in client.streamChat(
+          model: model,
+          messages: messages,
+          options: ChatOptions(extra: card.requestFields(_selection.effort)),
+          cancel: cancel,
+        )) {
+          text.write(delta.text);
+        }
+        final answer = splitThinking(text.toString()).answer;
+        if (parsePreset(answer) case final draft?) {
+          return Preset(
+            id: current?.id ?? newId(),
+            name: draft.name.isEmpty ? current?.name ?? '' : draft.name,
+            instructions: draft.instructions,
+            steps: draft.steps,
+            temperature: current?.temperature,
+            selection: current?.selection,
+          );
+        }
+        messages.addAll([
+          if (answer.isNotEmpty) ApiMessage('assistant', answer),
+          if (answer.isNotEmpty)
+            const ApiMessage('user', 'Answer with only the JSON object.'),
+        ]);
+      }
+    } finally {
+      client.close();
+    }
+    throw const ApiException(
+      "The model didn't write a usable preset. Try again, or describe it in "
+      'other words.',
+    );
+  }
+
   Future<void> deletePreset(Preset value) async {
     presets.removeWhere((p) => p.id == value.id);
     await _savePresets();
@@ -661,7 +724,16 @@ class AppState extends ChangeNotifier {
     _sortChats();
     await _db.putChat(chat);
     await _db.putMessage(chat.id, messages.length - 1, message);
-    await _generate(chat, messages);
+    _allowedForReply.clear();
+    // A follow-up question gets an ordinary reply.
+    final steps = messages.any((m) => m.step != null)
+        ? const <PresetStep>[]
+        : preset?.steps ?? const [];
+    if (steps.isEmpty) {
+      await _generate(chat, messages);
+    } else {
+      await _runSteps(chat, messages, steps, 0);
+    }
   }
 
   /// Rewrites an earlier question and answers it again, dropping what followed.
@@ -688,38 +760,98 @@ class AppState extends ChangeNotifier {
     if (isBusy || chat == null || messages == null || messages.isEmpty) return;
     if (!messages.last.isUser) messages.removeLast();
     await _db.deleteMessagesFrom(chat.id, messages.length);
-    await _generate(chat, messages);
+    _allowedForReply.clear();
+    final steps = preset?.steps ?? const <PresetStep>[];
+    final done = messages.where((m) => m.step != null).length;
+    if (messages.last.step == null || done >= steps.length) {
+      await _generate(chat, messages);
+      return;
+    }
+    // This step was stopped or failed, so the ones after it still have to run.
+    _inSteps = true;
+    final bool worked;
+    try {
+      worked = await _generate(chat, messages);
+    } finally {
+      _inSteps = false;
+    }
+    if (worked) {
+      await _runSteps(chat, messages, steps, done);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Sends a preset's prompts one after another, until one fails or the user
+  /// stops it.
+  Future<void> _runSteps(
+    Chat chat,
+    List<Message> messages,
+    List<PresetStep> steps,
+    int first,
+  ) async {
+    _inSteps = true;
+    try {
+      for (var i = first; i < steps.length && chats.contains(chat); i++) {
+        final title = steps[i].title;
+        final message = Message(
+          isUser: true,
+          text: steps[i].prompt,
+          step:
+              'Step ${i + 1} of ${steps.length}'
+              '${title.isEmpty ? '' : ': $title'}',
+        );
+        messages.add(message);
+        await _db.putMessage(chat.id, messages.length - 1, message);
+        if (!await _generate(chat, messages)) break;
+      }
+    } finally {
+      _inSteps = false;
+      notifyListeners();
+    }
   }
 
   void stop() => _cancel?.cancel();
 
-  Future<void> _generate(Chat chat, List<Message> messages) async {
+  /// Returns whether the reply is complete.
+  Future<bool> _generate(Chat chat, List<Message> messages) async {
     final provider = providers
         .where((p) => p.id == chat.selection.providerId)
         .firstOrNull;
     final model = chat.selection.model;
     final preset = presets.where((p) => p.id == chat.presetId).firstOrNull;
     final instructions = preset?.instructions.trim() ?? '';
-    final history = [
-      for (final m in messages)
-        if (m.isUser)
-          ApiMessage(
-            'user',
-            [
-              for (final a in m.attachments) a.prompt,
-              m.text,
-            ].where((t) => t.isNotEmpty).join('\n\n'),
-            images: [
-              for (final a in m.attachments)
-                for (final image in a.images)
-                  'data:image/jpeg;base64,${base64Encode(image)}',
-            ],
-          )
+    final history = <ApiMessage>[];
+    for (final m in messages) {
+      if (!m.isUser) {
         // Old thinking is left out: it wastes context, and models expect it.
-        else if (splitThinking(m.text).answer case final answer
-            when answer.isNotEmpty)
-          ApiMessage('assistant', answer),
-    ];
+        final answer = splitThinking(m.text).answer;
+        if (answer.isNotEmpty) history.add(ApiMessage('assistant', answer));
+        continue;
+      }
+      // Some models refuse two user messages in a row, as with a first step.
+      final before = history.lastOrNull?.role == 'user'
+          ? history.removeLast()
+          : null;
+      history.add(
+        ApiMessage(
+          'user',
+          [
+            ?before?.text,
+            for (final a in m.attachments) a.prompt,
+            ?m.step,
+            m.text,
+            if (m.step != null) 'Do only this step now.',
+          ].where((t) => t.isNotEmpty).join('\n\n'),
+          images: [
+            ...?before?.images,
+            for (final a in m.attachments)
+              for (final image in a.images)
+                'data:image/jpeg;base64,${base64Encode(image)}',
+          ],
+        ),
+      );
+    }
 
     final reply = Message(isUser: false);
     final position = messages.length;
@@ -727,11 +859,10 @@ class AppState extends ChangeNotifier {
     if (provider == null || model == null) {
       reply.error = 'Choose a model first.';
       notifyListeners();
-      return;
+      return false;
     }
 
     _running = chat;
-    _allowedForReply.clear();
     final cancel = _cancel = CancelToken();
     notifyListeners();
 
@@ -900,5 +1031,6 @@ class AppState extends ChangeNotifier {
     if (chats.contains(chat)) {
       await _db.putMessage(chat.id, position, reply);
     }
+    return reply.error == null && !cancel.isCancelled;
   }
 }

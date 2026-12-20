@@ -41,6 +41,20 @@ class ServerConfig {
   );
 }
 
+/// Explains a failed connection in words that help the user to fix it.
+String connectionProblem(String message, {String server = 'server'}) {
+  final text = message.toLowerCase();
+  if (text.contains('host lookup')) {
+    return "Can't find the $server. Check its address. If you reach it through "
+        "a VPN such as Tailscale, check that it's connected on this device.";
+  }
+  if (text.contains('connection refused')) {
+    return 'The $server refused the connection. Check that it is running and '
+        'that the port is right.';
+  }
+  return 'Could not reach the $server: $message';
+}
+
 /// One message in the request. [images] are data URLs.
 class ApiMessage {
   const ApiMessage(
@@ -236,7 +250,7 @@ class OpenAiClient {
     } on TimeoutException {
       throw const ApiException('The server did not answer in time.');
     } on http.ClientException catch (e) {
-      throw ApiException('Could not reach the server: ${e.message}');
+      throw ApiException(connectionProblem(e.message));
     }
     final body = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode != 200) throw _error(response.statusCode, body);
@@ -356,7 +370,12 @@ class OpenAiClient {
       return;
     } on http.ClientException catch (e) {
       if (cancel?.isCancelled ?? false) return;
-      throw ApiException('Connection lost: ${e.message}');
+      throw ApiException(
+        e.message.toLowerCase().contains('host lookup') ||
+                e.message.toLowerCase().contains('refused')
+            ? connectionProblem(e.message)
+            : 'Connection lost: ${e.message}',
+      );
     }
   }
 

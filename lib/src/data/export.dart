@@ -7,6 +7,10 @@ import 'sources.dart';
 String chatToMarkdown(Chat chat, List<Message> messages) {
   final out = StringBuffer('# ${chat.title}\n');
   for (final m in messages) {
+    if (m.step case final step?) {
+      out.write('\n## $step\n');
+      continue;
+    }
     if (m.isUser) {
       out.write('\n## You\n');
       for (final a in m.attachments) {

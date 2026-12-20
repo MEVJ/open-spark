@@ -277,6 +277,9 @@ class _ChatPageState extends State<ChatPage> {
                                 itemBuilder: (context, i) {
                                   final message =
                                       messages[messages.length - 1 - i];
+                                  if (message.step case final step?) {
+                                    return StepMarker(step, message.text);
+                                  }
                                   return message.isUser
                                       ? UserMessage(
                                           message,
