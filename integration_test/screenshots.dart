@@ -227,12 +227,16 @@ from hashlib import sha256
 from pathlib import Path
 
 def duplicates(folder):
-    found = defaultdict(list)
-    for path in Path(folder).rglob("*"):
-        if path.is_file():
-            key = sha256(path.read_bytes())
-            found[key.hexdigest()].append(path)
-    return [f for f in found.values() if len(f) > 1]
+    same = defaultdict(list)
+    for file in Path(folder).rglob("*"):
+        if file.is_file():
+            data = file.read_bytes()
+            key = sha256(data).digest()
+            same[key].append(file)
+    return [
+        files for files in same.values()
+        if len(files) > 1
+    ]
 ```
 
 Nothing is deleted. Check the list first, then decide.
@@ -365,7 +369,10 @@ Future<HttpServer> _serve() async {
           final q when q.contains('Fuji') => _fuji,
           _ => 'Here are a few ideas to start with.',
         };
-        response.headers.set('content-type', 'text/event-stream');
+        response.headers.set(
+          'content-type',
+          'text/event-stream; charset=utf-8',
+        );
         for (final choice in [
           {
             'delta': {'reasoning_content': 'Let me think about that.'},
