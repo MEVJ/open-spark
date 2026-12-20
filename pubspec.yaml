@@ -1,5 +1,5 @@
 name: open_spark
-description: "A private chat app for your own model servers."
+description: "A private harness for your own AI models."
 publish_to: 'none'
 version: 1.1.0+3
 

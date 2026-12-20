@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
 ![Platforms: Android, iOS, Windows, macOS and Linux](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-0F766E.svg)
 
-A private chat app for your own AI models. Works with any OpenAI-compatible
+A private harness for your own AI models. Works with any OpenAI-compatible
 server.
 
 Enter your server's address and start chatting, on Android, iPhone, Windows,

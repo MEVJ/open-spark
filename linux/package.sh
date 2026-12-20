@@ -26,7 +26,7 @@ cat > "$root/usr/share/applications/$id.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Open Spark
-Comment=Chat with your own AI models
+Comment=A private harness for your own AI models
 Exec=openspark
 Icon=$id
 Categories=Utility;Chat;
@@ -45,7 +45,7 @@ Section: utils
 Priority: optional
 Depends: libc6 (>= $libc), libstdc++6, libgtk-3-0t64 | libgtk-3-0, libsecret-1-0
 Recommends: gnome-keyring | kwalletmanager, poppler-utils
-Description: Private chat app for your own AI models
+Description: Private harness for your own AI models
  Works with any OpenAI-compatible server.
 CONTROL
 chmod -R u+rwX,go+rX,go-w "$root"
