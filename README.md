@@ -4,12 +4,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
 ![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
 
-A clean, private chat app for Android and iPhone that talks to AI models you
-run yourself. Give it your server's address and start chatting.
+A private chat app for your own AI models. Works with any OpenAI-compatible
+server.
 
-It works with any server that offers an **OpenAI-compatible API**: vLLM, Ollama,
-LM Studio, llama.cpp, SGLang, Unsloth Studio and others.
-[See how to connect yours](#servers).
+Enter your server's address and start chatting, on Android, iPhone and
+computers. [How to connect a server](#connect-a-server).
 
 | | Chat and code | Models and effort | Photos and files |
 |---|:---:|:---:|:---:|
@@ -29,8 +28,7 @@ LM Studio, llama.cpp, SGLang, Unsloth Studio and others.
 On computers the side menu stays open, Enter sends and Shift+Enter starts a new
 line.
 
-> **Early development.** Tried so far with vLLM and Ollama. The other servers
-> use the same API, but nobody has reported on them yet. Please
+> **Early development.** Not every server has been tried yet. Please
 > [tell us](https://github.com/MEVJ/open-spark/issues) how yours works.
 
 **Contents:** [Features](#features) · [Privacy](#privacy) ·
@@ -55,8 +53,8 @@ line.
 **Models**
 - Several servers side by side, each with a URL and an optional API key
 - One picker for model and thinking effort. The app finds out which
-  effort levels a model accepts and offers only those. vLLM can be asked. On
-  other servers the app goes by the model's name, so it may offer no choice
+  effort levels a model accepts and offers only those. If the
+  server can't tell, it goes by the model's name and may offer no choice
 - Presets with instructions, temperature and an optional fixed model
 
 **Tools**
@@ -129,7 +127,7 @@ on **Ask first**.
 
 The app needs two standard addresses: `/v1/models` and `/v1/chat/completions`.
 Your server also has to accept connections from other devices, which many don't
-at first.
+at first. Some examples, of which vLLM and Ollama have been tested:
 
 | Server | Usual port | Open it to your network |
 |---|---|---|
