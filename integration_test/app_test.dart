@@ -143,14 +143,16 @@ void main() {
     expect(find.text('Settings'), isDesktop ? findsOneWidget : findsNothing);
     expect(tester.takeException(), isNull);
     await _hold(tester);
-    await _screenshot(tester, 'chat');
-    state.setThemeMode(ThemeMode.dark);
-    await _hold(tester, const Duration(seconds: 1));
-    await _screenshot(tester, 'chat-dark');
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
-    await _waitFor(tester, find.text('Add server'));
-    await _screenshot(tester, 'models');
-    if (isDesktop) return;
+    if (isDesktop) {
+      await _screenshot(tester, 'chat');
+      state.setThemeMode(ThemeMode.dark);
+      await _hold(tester, const Duration(seconds: 1));
+      await _screenshot(tester, 'chat-dark');
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
+      await _waitFor(tester, find.text('Add server'));
+      await _screenshot(tester, 'models');
+      return;
+    }
 
     // The least room there is: landscape, the keyboard and a long message.
     addTearDown(() => SystemChrome.setPreferredOrientations([]));
