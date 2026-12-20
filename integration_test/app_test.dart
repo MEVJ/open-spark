@@ -182,6 +182,9 @@ void main() {
       await tester.pageBack();
       await _hold(tester, const Duration(seconds: 1));
     }
+    // The settings took the focus away.
+    await tester.tap(find.byType(EditableText).last);
+    await _hold(tester, const Duration(seconds: 1));
     await tester.enterText(find.byType(EditableText).last, 'use the tool');
     await tester.pump();
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
