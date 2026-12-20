@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Open Spark: a private chat app for your own AI models</title>
+<meta name="description" content="A private chat app for your own AI models. Works with any OpenAI-compatible server. Free for Android, iPhone, Windows, macOS and Linux.">
+<meta property="og:title" content="Open Spark">
+<meta property="og:description" content="A private chat app for your own AI models. Works with any OpenAI-compatible server.">
+<meta property="og:image" content="https://mevj.github.io/open-spark/desktop/chart-light.webp">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(inter-Regular.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(inter-SemiBold.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1314);--soft:light-dark(#eef3f2,#171d1f);--ink:light-dark(#14191a,#eef2f1);--dim:light-dark(#4d5a59,#a9b5b3);--line:light-dark(#d3dcda,#2c3537);--brand:light-dark(#0f766e,#5fcdb9);--on:light-dark(#fff,#06221f);--field:light-dark(#0f766e,#0a3f3a)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3,p,ul,figure{margin:0}
+h1,h2{line-height:1.08;letter-spacing:-.02em;font-weight:600;text-wrap:balance}
+h1{font-size:clamp(36px,5.2vw,60px)}
+h2{font-size:clamp(28px,3.4vw,42px)}
+h3{font-size:19px;font-weight:600}
+a{color:var(--brand)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
+.band{padding:clamp(48px,7vw,96px) max(5vw,20px)}
+.in{max-width:1200px;margin:auto}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .in{display:flex;align-items:center;gap:24px;padding:12px max(5vw,20px);max-width:calc(1200px + 10vw)}
+nav a{color:var(--ink);text-decoration:none;font-size:16px;padding:8px 0}
+nav a:hover{text-decoration:underline}
+nav .name{display:flex;gap:10px;align-items:center;font-weight:600;margin-right:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 22px;border-radius:12px;font-weight:600;text-decoration:none;background:var(--brand);color:var(--on)}
+.btn:hover{filter:brightness(1.08)}
+.hero{background:var(--field);color:#fff;padding-bottom:0;overflow:hidden}
+.hero p{font-size:clamp(18px,1.7vw,21px);max-width:36em;margin:20px 0 28px;color:#e3f3f0}
+.hero .btn{background:#fff;color:#0b4f49}
+.hero .more{color:#fff;margin-left:20px;white-space:nowrap}
+.hero :focus-visible{outline-color:#fff}
+.hero small{display:block;margin-top:16px;color:#cfe8e4;font-size:15px}
+.stage{position:relative;margin-top:clamp(36px,5vw,64px);padding-right:12%}
+.stage .d{width:100%;border-radius:14px 14px 0 0;box-shadow:0 20px 60px #0005}
+.stage .p{position:absolute;right:0;bottom:-6%;width:24%;border-radius:clamp(12px,2.4vw,28px);border:clamp(3px,.6vw,7px) solid #0a0d0e;box-shadow:0 16px 50px #0007}
+.bar{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:28px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:4px;background:var(--soft)}
+.seg button{font:600 16px Inter,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:9px;min-height:44px;padding:0 20px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--brand);color:var(--on)}
+.step{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,5vw,72px);padding-block:clamp(40px,5vw,72px);border-top:1px solid var(--line)}
+.step:first-of-type{margin-top:clamp(36px,4vw,56px)}
+.step h2{font-size:clamp(26px,2.6vw,34px)}
+.step p{margin-top:14px;color:var(--dim)}
+.step ul{padding-left:1.1em;margin-top:18px}
+.step li{margin-top:8px}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,28px);align-items:start}
+.shots img{width:100%;border:1px solid var(--line);border-radius:clamp(10px,1.8vw,22px)}
+.shots figcaption{margin-top:10px;font-size:15px;color:var(--dim)}
+.computer .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
+.computer .shots figure:first-child{grid-column:1/-1}
+.computer .shots img{border-radius:10px}
+.soft{background:var(--soft)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:32px;margin-top:36px}
+.facts p{color:var(--dim);margin-top:8px}
+.get{list-style:none;padding:0;margin-top:32px;border-bottom:1px solid var(--line)}
+.get li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,6fr) auto;gap:12px 32px;align-items:center;padding:22px 0;border-top:1px solid var(--line)}
+.get p{color:var(--dim)}
+.get small{display:block;color:var(--dim);font-size:15px}
+.get .btn{min-width:170px}
+.note{margin-top:24px;color:var(--dim);max-width:44em}
+footer{border-top:1px solid var(--line);padding:32px max(5vw,20px);font-size:16px}
+footer .in{display:flex;flex-wrap:wrap;gap:10px 28px}
+footer span{margin-right:auto;color:var(--dim)}
+@media(max-width:900px){.step{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+nav .hide{display:none}
+.hero .more{display:inline-block;margin:16px 0 0}
+.hero .btn{width:100%}
+.phone .shots{grid-template-columns:repeat(3,64vw);overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding-inline:20px;scroll-padding:20px}
+.phone .shots figure{scroll-snap-align:start}
+.computer .shots{grid-template-columns:minmax(0,1fr)}
+.get li{grid-template-columns:minmax(0,1fr)}
+.seg{flex:1}.seg button{flex:1;padding:0 8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body class="phone">
+<nav><div class="in">
+<a class="name" href="#top"><img src="icon.png" width="32" height="32" alt="">Open Spark</a>
+<a class="hide" href="#tour">Features</a>
+<a class="hide" href="#privacy">Privacy</a>
+<a href="#download">Download</a>
+<a class="hide" href="https://github.com/MEVJ/open-spark">GitHub</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="in">
+<h1>A private chat app for your own AI models</h1>
+<p>Works with any OpenAI-compatible server. Your chats stay on your device, and the app talks only to the servers you add.</p>
+<a class="btn" id="main" href="#download">Download</a>
+<a class="more" href="#tour">See how it works</a>
+<small>Free and open source, for Android, iPhone, Windows, macOS and Linux</small>
+<div class="stage">
+<img class="d" data-d="desktop" data-s="chart" src="desktop/chart-light.webp" width="1600" height="1058" alt="Open Spark on a computer, with a chart of electricity use">
+<img class="p" data-d="phone" data-s="weather" src="phone/weather-light.webp" width="540" height="1212" alt="Open Spark on a phone, with a weather card">
+</div>
+</div></header>
+
+<main>
+<section class="band" id="tour"><div class="in">
+<h2>From first start to everyday use</h2>
+<div class="bar">
+<div class="seg" role="group" aria-label="Device"><button id="phone" aria-pressed="true">Phone</button><button id="computer" aria-pressed="false">Computer</button></div>
+<div class="seg" role="group" aria-label="Screenshot theme"><button id="light" aria-pressed="true">Light</button><button id="dark" aria-pressed="false">Dark</button></div>
+</div>
+
+<article class="step"><div>
+<h2>Connect your server</h2>
+<p>Enter its address, and a key if it has one. The app finds the models and how long their context is.</p>
+<ul><li>Several servers side by side</li><li>On your home network or through a VPN</li><li>No account to create</li></ul>
+</div><div class="shots">
+<figure><img data-s="start" alt="The first screen, with fields for the server address, key and name"><figcaption>Add your server</figcaption></figure>
+<figure><img data-s="welcome" alt="An empty chat with suggestions and presets"><figcaption>Ready to chat</figcaption></figure>
+<figure><img data-s="settings" alt="Settings with servers, presets and appearance"><figcaption>Change it later in settings</figcaption></figure>
+</div></article>
+
+<article class="step"><div>
+<h2>Ask in your own way</h2>
+<p>Choose the model and how hard it should think in one place. Its thinking folds away into a grey box.</p>
+<ul><li>Copy buttons for code and answers</li><li>Edit a question or try again</li><li>Presets for instructions you use often</li></ul>
+</div><div class="shots">
+<figure><img data-s="chat" alt="An answer with Python code and a copy button"><figcaption>Code you can copy</figcaption></figure>
+<figure><img data-s="models" alt="The picker for model and thinking effort"><figcaption>Model and effort</figcaption></figure>
+<figure><img data-s="presets" alt="A list of presets"><figcaption>Presets</figcaption></figure>
+</div></article>
+
+<article class="step"><div>
+<h2>Add files, get charts</h2>
+<p>Ask about photos, PDFs, Word and text files. When an answer is full of numbers, the app draws them.</p>
+<ul><li>Line, bar and pie charts, with the numbers one tap away</li><li>Weather cards</li><li>On Android, share text and files from other apps into a chat</li></ul>
+</div><div class="shots">
+<figure><img data-s="photo" alt="A question about a photo of a receipt, with a table as the answer"><figcaption>Ask about a photo</figcaption></figure>
+<figure><img data-s="chart" alt="A line chart that compares electricity use in two years"><figcaption>Charts</figcaption></figure>
+<figure><img data-s="weather" alt="A weather card with five days"><figcaption>Weather</figcaption></figure>
+</div></article>
+
+<article class="step"><div>
+<h2>Give it tools, on your terms</h2>
+<p>Connect tool servers that use the open MCP standard, for example for web search. Every tool is off until you turn it on.</p>
+<ul><li>Choose Off, Ask first or Always for each tool</li><li>See what would be sent, in plain words</li><li>Sources are listed under the answer</li></ul>
+</div><div class="shots">
+<figure><img data-s="permission" alt="A request to allow a web search, with the search text and three buttons"><figcaption>You decide what is sent</figcaption></figure>
+<figure><img data-s="sources" alt="An answer with two sources below it"><figcaption>Sources you can check</figcaption></figure>
+<figure><img data-s="tools" alt="A list of tools, each with its own permission"><figcaption>Permission for each tool</figcaption></figure>
+</div></article>
+
+<article class="step"><div>
+<h2>Keep it yours</h2>
+<p>Search your chats, pin the ones that matter and share one as Markdown. The rest is deleted after 30 days without activity.</p>
+<ul><li>App lock with face, fingerprint or device code (not on Linux)</li><li>Tokens and speed for each model</li><li>Light and dark themes</li></ul>
+</div><div class="shots">
+<figure><img data-s="history" alt="The side menu with pinned and recent chats"><figcaption>Your chats</figcaption></figure>
+<figure><img data-s="privacy" alt="Settings for data, privacy and app lock"><figcaption>Privacy settings</figcaption></figure>
+<figure><img data-s="usage" alt="Replies, tokens and speed of a model"><figcaption>Usage</figcaption></figure>
+</div></article>
+<p class="note">The chats in these pictures are examples.</p>
+</div></section>
+
+<section class="band soft" id="privacy"><div class="in">
+<h2>Only your own servers see your chats</h2>
+<div class="facts">
+<div><h3>No tracking</h3><p>No analytics, no accounts and no crash reports. This page has none either.</p></div>
+<div><h3>Only your servers</h3><p>The app's network guard refuses every address except the model and tool servers you add.</p></div>
+<div><h3>Stored on your device</h3><p>Chats and files stay in a database on your device. Keys are kept in its secure storage.</p></div>
+<div><h3>Open to check</h3><p>The whole code is <a href="https://github.com/MEVJ/open-spark">on GitHub</a> under the MIT license. Read the <a href="https://github.com/MEVJ/open-spark/blob/main/PRIVACY.md">privacy policy</a>.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="server"><div class="in">
+<h2>Bring your own server</h2>
+<div class="facts">
+<div><h3>Any OpenAI-compatible server</h3><p>For example vLLM, Ollama, LM Studio, llama.cpp, SGLang or Unsloth Studio. So far vLLM and Ollama have been tested.</p></div>
+<div><h3>Any model it runs</h3><p>Photos and PDFs need a model that can see images. Tools need a model and a server with tool calling.</p></div>
+<div><h3>Need help?</h3><p>The <a href="https://github.com/MEVJ/open-spark#servers">setup notes</a> list the usual port and network setting of each server.</p></div>
+</div>
+</div></section>
+
+<section class="band soft" id="download"><div class="in">
+<h2>Download Open Spark 1.1.0</h2>
+<ul class="get">
+<li id="android"><div><h3>Android</h3><small>Android 7 or later</small></div><p>The ready-made file is on its way. Until then you can build the app yourself.</p><a class="btn" href="https://github.com/MEVJ/open-spark#android">Build it</a></li>
+<li id="windows"><div><h3>Windows</h3><small>Windows 10 or 11, 64-bit</small></div><p>Run the installer. If Windows warns you, choose More info, then Run anyway. Smart App Control blocks the app completely.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.1.0/openspark-1.1.0.exe">Download .exe</a></li>
+<li id="macos"><div><h3>macOS</h3><small>macOS 12 or later</small></div><p>Drag the app to Applications. After the first try, allow it in System Settings, Privacy &amp; Security, Open Anyway.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.1.0/openspark-1.1.0.dmg">Download .dmg</a></li>
+<li id="linux"><div><h3>Debian and Ubuntu</h3><small>Debian 13, Ubuntu 24.04 or later, 64-bit PC</small></div><p>Install it with <code>sudo apt install ./openspark-1.1.0.deb</code></p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.1.0/openspark-1.1.0.deb">Download .deb</a></li>
+<li><div><h3>Other Linux</h3><small>64-bit PC with GTK 3 and libsecret</small></div><p>Unpack it and start <code>open_spark</code>.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.1.0/openspark-1.1.0.tar.gz">Download .tar.gz</a></li>
+<li id="iphone"><div><h3>iPhone</h3><small>iOS 15 or later</small></div><p>For experienced users: the file is unsigned, so you need a tool that signs it with your own Apple ID. It has not been tried on a real iPhone yet.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.1.0/openspark-1.1.0.ipa">Download .ipa</a></li>
+</ul>
+<p class="note">The Windows, Mac and iPhone files are not signed by a registered developer, which is why those systems warn you. To update, install the newer version over the old one. Your chats stay. <a href="https://github.com/MEVJ/open-spark/releases">All versions and checksums</a></p>
+</div></section>
+</main>
+
+<footer><div class="in"><span>Open Spark, by MEVJ. MIT license.</span>
+<a href="https://github.com/MEVJ/open-spark">Source code</a>
+<a href="https://github.com/MEVJ/open-spark/issues">Report a problem</a>
+<a href="https://github.com/MEVJ/open-spark/blob/main/PRIVACY.md">Privacy policy</a></div></footer>
+
+<script>{
+const $=id=>document.getElementById(id);
+let device=innerWidth>1000?'computer':'phone',mode=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+const size={phone:[540,1212],desktop:[1600,1058]};
+const draw=()=>{
+  document.body.className=device;
+  for(const id of ['phone','computer'])$(id).ariaPressed=id===device;
+  for(const id of ['light','dark'])$(id).ariaPressed=id===mode;
+  for(const img of document.querySelectorAll('img[data-s]')){
+    const d=img.dataset.d||(device==='phone'?'phone':'desktop');
+    [img.width,img.height]=size[d];
+    if(!img.dataset.d)img.loading='lazy';
+    // On computers the chats are always in view, so they have no screen of their own.
+    const s=d==='desktop'&&img.dataset.s==='history'?'chat':img.dataset.s;
+    img.src=`${d}/${s}-${mode}.webp`;
+  }
+};
+for(const id of ['phone','computer'])$(id).onclick=()=>{device=id;draw()};
+for(const id of ['light','dark'])$(id).onclick=()=>{mode=id;draw()};
+draw();
+const ua=navigator.userAgent;
+const own=/iPhone|iPad/.test(ua)?['iphone','iPhone']:/Android/.test(ua)?null:/Windows/.test(ua)?['windows','Windows']:/Mac/.test(ua)?['macos','macOS']:/Linux/.test(ua)?['linux','Linux']:null;
+if(own){$('main').href='#'+own[0];$('main').textContent='Download for '+own[1]}
+}</script>
+</body>
+</html>
