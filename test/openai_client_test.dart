@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:spark_chat/src/api/openai_client.dart';
+import 'package:open_spark/src/api/openai_client.dart';
 
 /// These run against a real local HTTP server, so chunking, aborts and status
 /// codes behave as they do on a network.

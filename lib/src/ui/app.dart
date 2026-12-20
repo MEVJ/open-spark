@@ -52,7 +52,7 @@ class _ChatAppState extends State<ChatApp> {
     state: widget.state,
     child: Builder(
       builder: (context) => MaterialApp(
-        title: 'Spark Chat',
+        title: 'Open Spark',
         debugShowCheckedModeBanner: false,
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),

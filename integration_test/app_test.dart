@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:spark_chat/main.dart' as app;
-import 'package:spark_chat/src/data/attachments.dart';
-import 'package:spark_chat/src/ui/app.dart';
+import 'package:open_spark/main.dart' as app;
+import 'package:open_spark/src/data/attachments.dart';
+import 'package:open_spark/src/ui/app.dart';
 
 /// Runs the real app on a phone or simulator against a stand-in model server.
 /// It removes the app's saved data when it ends.

@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:spark_chat/src/api/model_card.dart';
-import 'package:spark_chat/src/data/database.dart';
-import 'package:spark_chat/src/data/models.dart';
+import 'package:open_spark/src/api/model_card.dart';
+import 'package:open_spark/src/data/database.dart';
+import 'package:open_spark/src/data/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
 

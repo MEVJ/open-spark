@@ -1,5 +1,5 @@
-import 'package:spark_chat/src/tools/calculator.dart';
-import 'package:spark_chat/src/tools/tools.dart';
+import 'package:open_spark/src/tools/calculator.dart';
+import 'package:open_spark/src/tools/tools.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
-# Spark Chat
+# Open Spark
 
-[![Build](https://github.com/MEVJ/spark-chat/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/spark-chat/actions/workflows/build.yml)
+[![Build](https://github.com/MEVJ/open-spark/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/open-spark/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
 ![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
 
@@ -22,7 +22,7 @@ Chat Completions API, such as Ollama.
 | **iOS** | 15 or later | The iPhone simulator, not yet a real iPhone |
 
 > **Early development.** Used so far with two vLLM servers. Ollama and other
-> servers are untested. The name is a working title.
+> servers are untested.
 
 **Contents:** [Features](#features) · [Privacy](#privacy) ·
 [Install](#install) · [Connect a server](#connect-a-server) ·

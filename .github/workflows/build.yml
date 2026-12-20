@@ -52,7 +52,7 @@ jobs:
         timeout-minutes: 20
         run: |
           flutter build ios --simulator --debug
-          app=dev.placeholder.sparkChat
+          app=io.github.mevj.openspark
           xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
           for look in light dark; do
             xcrun simctl ui "$SIM" appearance $look
@@ -76,7 +76,7 @@ jobs:
           xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
           xcrun simctl spawn "$SIM" log stream --style compact --predicate 'process == "Runner"' > log.txt 2>&1 &
           sleep 5
-          xcrun simctl launch --console-pty "$SIM" dev.placeholder.sparkChat > console.txt 2>&1 &
+          xcrun simctl launch --console-pty "$SIM" io.github.mevj.openspark > console.txt 2>&1 &
           for i in $(seq 100); do
             xcrun simctl io "$SIM" screenshot "screenshots/test-$(printf %03d $i).png" >/dev/null 2>&1 || true
             grep -qE 'All tests passed|Some tests failed' console.txt log.txt && break

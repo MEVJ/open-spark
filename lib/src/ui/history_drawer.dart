@@ -142,7 +142,7 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
                 children: [
                   const AppMark(),
                   Text(
-                    'Spark Chat',
+                    'Open Spark',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ],

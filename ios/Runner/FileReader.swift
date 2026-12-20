@@ -7,12 +7,12 @@ import UIKit
 /// The Android version is in MainActivity.kt.
 enum FileReader {
   private static let longestSide: CGFloat = 1536
-  private static let worker = DispatchQueue(label: "spark_chat.files", qos: .userInitiated)
+  private static let worker = DispatchQueue(label: "open_spark.files", qos: .userInitiated)
 
   private enum Failure: Error { case locked, unreadable }
 
   static func register(with messenger: FlutterBinaryMessenger) {
-    FlutterMethodChannel(name: "spark_chat/files", binaryMessenger: messenger)
+    FlutterMethodChannel(name: "open_spark/files", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         guard let arguments = call.arguments as? [String: Any],
           let path = arguments["path"] as? String
