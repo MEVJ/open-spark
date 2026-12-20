@@ -1,4 +1,4 @@
-package dev.placeholder.spark_chat
+package io.github.mevj.openspark
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -23,7 +23,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "spark_chat/files")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "open_spark/files")
             .setMethodCallHandler { call, result ->
                 val file = File(call.argument<String>("path")!!)
                 worker.execute {

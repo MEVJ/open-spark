@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:spark_chat/src/data/docx.dart';
+import 'package:open_spark/src/data/docx.dart';
 import 'package:test/test.dart';
 
 void main() {

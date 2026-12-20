@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "MEVJ" "\0"
-            VALUE "FileDescription", "Spark Chat" "\0"
+            VALUE "FileDescription", "Open Spark" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "spark_chat" "\0"
+            VALUE "InternalName", "open_spark" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 MEVJ. MIT License." "\0"
-            VALUE "OriginalFilename", "spark_chat.exe" "\0"
-            VALUE "ProductName", "Spark Chat" "\0"
+            VALUE "OriginalFilename", "open_spark.exe" "\0"
+            VALUE "ProductName", "Open Spark" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

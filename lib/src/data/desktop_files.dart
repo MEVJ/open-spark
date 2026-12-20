@@ -59,7 +59,7 @@ Future<({List<Uint8List> pages, int count})> linuxPdfPages(
   String path, {
   required int maxPages,
 }) async {
-  final folder = await Directory.systemTemp.createTemp('spark_chat');
+  final folder = await Directory.systemTemp.createTemp('open_spark');
   try {
     final info = await _poppler('pdfinfo', [path]);
     final count = RegExp(r'^Pages:\s+(\d+)', multiLine: true).firstMatch(info);

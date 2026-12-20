@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:spark_chat/src/net/allowed_hosts.dart';
-import 'package:spark_chat/src/net/network_guard_io.dart';
+import 'package:open_spark/src/net/allowed_hosts.dart';
+import 'package:open_spark/src/net/network_guard_io.dart';
 import 'package:test/test.dart';
 
 void main() {

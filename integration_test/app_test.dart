@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:spark_chat/main.dart' as app;
-import 'package:spark_chat/src/data/attachments.dart';
-import 'package:spark_chat/src/platform.dart';
-import 'package:spark_chat/src/ui/app.dart';
+import 'package:open_spark/main.dart' as app;
+import 'package:open_spark/src/data/attachments.dart';
+import 'package:open_spark/src/platform.dart';
+import 'package:open_spark/src/ui/app.dart';
 
 /// Runs the real app against a stand-in model server. It needs an app without
 /// saved servers. On phones it removes the app and its data when it ends.
@@ -178,7 +178,7 @@ Future<void> _screenshot(WidgetTester tester, String name) async {
   final layer = view.debugLayer! as OffsetLayer;
   final image = await layer.toImage(view.paintBounds);
   final png = await image.toByteData(format: ui.ImageByteFormat.png);
-  final file = File('${Directory.systemTemp.path}/spark_chat_shots/$name.png');
+  final file = File('${Directory.systemTemp.path}/open_spark_shots/$name.png');
   await file.create(recursive: true);
   await file.writeAsBytes(png!.buffer.asUint8List());
 }

@@ -88,7 +88,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::RegisterFileChannel() {
   file_channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
-      flutter_controller_->engine()->messenger(), "spark_chat/files",
+      flutter_controller_->engine()->messenger(), "open_spark/files",
       &flutter::StandardMethodCodec::GetInstance());
   file_channel_->SetMethodCallHandler([window = GetHandle()](const auto& call,
                                                              auto result) {

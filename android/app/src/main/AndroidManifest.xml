@@ -2,7 +2,7 @@
     <!-- Used only to reach the servers the user adds. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Spark Chat"
+        android:label="Open Spark"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:name="${applicationName}"

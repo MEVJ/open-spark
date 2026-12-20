@@ -52,7 +52,7 @@ jobs:
         timeout-minutes: 20
         run: |
           flutter build ios --simulator --debug
-          app=dev.placeholder.sparkChat
+          app=io.github.mevj.openspark
           xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
           for look in light dark; do
             xcrun simctl ui "$SIM" appearance $look
@@ -76,7 +76,7 @@ jobs:
           xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
           xcrun simctl spawn "$SIM" log stream --style compact --predicate 'process == "Runner"' > log.txt 2>&1 &
           sleep 5
-          xcrun simctl launch --console-pty "$SIM" dev.placeholder.sparkChat > console.txt 2>&1 &
+          xcrun simctl launch --console-pty "$SIM" io.github.mevj.openspark > console.txt 2>&1 &
           for i in $(seq 100); do
             xcrun simctl io "$SIM" screenshot "screenshots/test-$(printf %03d $i).png" >/dev/null 2>&1 || true
             grep -qE 'All tests passed|Some tests failed' console.txt log.txt && break
@@ -134,8 +134,8 @@ jobs:
         if: always()
         run: |
           mkdir -p shots
-          for d in "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" "${RUNNER_TEMP:-/tmp}" "$HOME/Library/Containers/dev.placeholder.sparkChat/Data/tmp"; do
-            cp "$d"/spark_chat_shots/*.png shots/ 2>/dev/null || true
+          for d in "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" "${RUNNER_TEMP:-/tmp}" "$HOME/Library/Containers/io.github.mevj.openspark/Data/tmp"; do
+            cp "$d"/open_spark_shots/*.png shots/ 2>/dev/null || true
           done
           ls shots
       - uses: actions/upload-artifact@v4
@@ -149,9 +149,9 @@ jobs:
         run: |
           mkdir dist
           case ${{ matrix.system }} in
-            windows) 7z a dist/spark-chat-windows.zip "./${{ matrix.app }}/*" "-x!*.lib" ;;
-            macos) ditto -c -k --keepParent "${{ matrix.app }}/spark_chat.app" dist/spark-chat-macos.zip ;;
-            linux) tar czf dist/spark-chat-linux.tar.gz -C "$(dirname "${{ matrix.app }}")" bundle ;;
+            windows) 7z a dist/open-spark-windows.zip "./${{ matrix.app }}/*" "-x!*.lib" ;;
+            macos) ditto -c -k --keepParent "${{ matrix.app }}/open_spark.app" dist/open-spark-macos.zip ;;
+            linux) tar czf dist/open-spark-linux.tar.gz -C "$(dirname "${{ matrix.app }}")" bundle ;;
           esac
       - name: Build and try the Windows installer
         if: matrix.system == 'windows'
@@ -162,11 +162,11 @@ jobs:
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
           & $iscc "/DAppVersion=$version" windows\installer.iss
           if ($LASTEXITCODE) { exit 1 }
-          $setup = Start-Process dist\spark-chat-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          $setup = Start-Process dist\open-spark-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
-          $folder = "$env:LOCALAPPDATA\Programs\Spark Chat"
-          if (-not (Test-Path "$folder\spark_chat.exe")) { $folder = "$env:ProgramFiles\Spark Chat" }
-          $app = Start-Process "$folder\spark_chat.exe" -PassThru
+          $folder = "$env:LOCALAPPDATA\Programs\Open Spark"
+          if (-not (Test-Path "$folder\open_spark.exe")) { $folder = "$env:ProgramFiles\Open Spark" }
+          $app = Start-Process "$folder\open_spark.exe" -PassThru
           Start-Sleep 10
           $app.Refresh()
           if ($app.HasExited) { throw "The installed app closed: $($app.ExitCode)" }
@@ -175,7 +175,7 @@ jobs:
           Start-Sleep 2
           Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
           Start-Sleep 3
-          if (Test-Path "$folder\spark_chat.exe") { throw 'Uninstalling left the app behind' }
+          if (Test-Path "$folder\open_spark.exe") { throw 'Uninstalling left the app behind' }
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.system }}

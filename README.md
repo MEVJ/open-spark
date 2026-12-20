@@ -1,6 +1,6 @@
-# Spark Chat
+# Open Spark
 
-[![Build](https://github.com/MEVJ/spark-chat/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/spark-chat/actions/workflows/build.yml)
+[![Build](https://github.com/MEVJ/open-spark/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MEVJ/open-spark/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F766E.svg)](LICENSE)
 ![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-0F766E.svg)
 

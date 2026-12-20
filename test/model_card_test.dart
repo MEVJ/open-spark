@@ -1,5 +1,5 @@
-import 'package:spark_chat/src/api/model_card.dart';
-import 'package:spark_chat/src/api/thinking.dart';
+import 'package:open_spark/src/api/model_card.dart';
+import 'package:open_spark/src/api/thinking.dart';
 import 'package:test/test.dart';
 
 void main() {

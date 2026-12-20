@@ -5,7 +5,7 @@ class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
-    self.title = "Spark Chat"
+    self.title = "Open Spark"
     self.contentMinSize = NSSize(width: 760, height: 520)
     self.setContentSize(NSSize(width: 1180, height: 780))
     self.center()

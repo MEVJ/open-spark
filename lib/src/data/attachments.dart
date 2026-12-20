@@ -18,7 +18,7 @@ class AttachmentException implements Exception {
   final String message;
 }
 
-const _channel = MethodChannel('spark_chat/files');
+const _channel = MethodChannel('open_spark/files');
 const _maxPages = 30;
 const _imageTypes = {
   '.jpg',

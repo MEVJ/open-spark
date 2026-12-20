@@ -1,4 +1,4 @@
-name: spark_chat
+name: open_spark
 description: "A private chat app for your own model servers."
 publish_to: 'none'
 version: 0.1.0+1
