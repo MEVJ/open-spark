@@ -268,11 +268,11 @@ class _ChatPageState extends State<ChatPage> {
                 ],
               ),
               actions: [
-                if (chat != null)
+                if (chat != null || state.project != null)
                   IconButton(
                     tooltip: 'New chat',
                     icon: const Icon(Icons.add_comment_outlined),
-                    onPressed: () => state.newChat(project: state.project),
+                    onPressed: state.newChat,
                   ),
                 const SizedBox(width: 4),
               ],

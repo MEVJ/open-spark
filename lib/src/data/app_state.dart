@@ -211,7 +211,7 @@ class AppState extends ChangeNotifier {
     await _db.deleteExpired();
     final cutoff = DateTime.now().subtract(AppDatabase.retention);
     chats.removeWhere((c) => !c.isPinned && c.updatedAt.isBefore(cutoff));
-    if (current case final chat? when !chats.contains(chat)) current = null;
+    if (current case final chat? when !chats.contains(chat)) newChat();
     notifyListeners();
   }
 
@@ -875,7 +875,8 @@ class AppState extends ChangeNotifier {
 
   // Chats -------------------------------------------------------------------
 
-  /// Starts without a preset, which belongs only to the chat it was chosen in.
+  /// Starts without a preset, which belongs only to the chat it was chosen in,
+  /// and outside of projects unless one is given.
   void newChat({Project? project}) {
     if (preset?.selection != null) _selection = _ownSelection;
     _presetId = null;
@@ -918,7 +919,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteChat(Chat chat) async {
     if (isGenerating(chat)) stop();
     chats.remove(chat);
-    if (identical(current, chat)) current = null;
+    if (identical(current, chat)) newChat();
     notifyListeners();
     await _db.deleteChat(chat.id);
   }

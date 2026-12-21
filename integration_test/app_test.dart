@@ -385,6 +385,13 @@ void main() {
     await _screenshot(tester, 'project');
     navigator.pop();
     await _hold(tester, const Duration(seconds: 1));
+    expect(state.project, isNotNull);
+    await tester.tap(find.byTooltip('New chat'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.project, isNull, reason: 'a new chat is outside of projects');
+    expect(find.byTooltip('New chat'), findsNothing);
+    await state.openChat(state.chats.first);
+    await _hold(tester, const Duration(seconds: 1));
 
     // Reading aloud ends by itself, with the device's own voice.
     if (!isDesktop && voice.canSpeak) {
