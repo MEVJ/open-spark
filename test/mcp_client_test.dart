@@ -383,6 +383,34 @@ void main() {
       expect(on.withTools([]).withTools([a]).accessOf(a), ToolAccess.off);
     });
 
+    test('tools that change something always ask', () {
+      McpTool tool(Object? annotations) =>
+          McpTool.parse({'name': 'a', 'annotations': annotations})!;
+      expect(tool(null).changesThings, isFalse);
+      expect(tool({'readOnlyHint': true}).changesThings, isFalse);
+      // By default, a hint about destruction only counts for writing tools.
+      expect(
+        tool({'readOnlyHint': true, 'destructiveHint': true}).changesThings,
+        isFalse,
+      );
+      expect(tool({'destructiveHint': true}).changesThings, isTrue);
+      final send = tool({'readOnlyHint': false, 'destructiveHint': false});
+      final server = empty.withTools([send]).withAccess({
+        'a': ToolAccess.always,
+      });
+      expect(server.accessOf(send), ToolAccess.ask);
+      final loaded = ToolServer.fromJson(
+        (jsonDecode(jsonEncode(server)) as Map).cast(),
+      );
+      expect(loaded.tools.single.changesThings, isTrue);
+      expect(loaded.accessOf(loaded.tools.single), ToolAccess.ask);
+      // Harmless before and dangerous now: a new decision.
+      final before = empty.withTools([tool(null)]).withAccess({
+        'a': ToolAccess.always,
+      });
+      expect(before.withTools([send]).access['a'], ToolAccess.ask);
+    });
+
     test('survives being saved', () {
       final server = empty.withTools([McpTool.parse(search)!]).withAccess({
         'search': ToolAccess.always,

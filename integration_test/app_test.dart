@@ -288,6 +288,73 @@ void main() {
     expect(find.text('Research: Plan'), findsOne);
     expect(find.text('Research 2 of 2: Are dogs loud?'), findsOne);
 
+    // A scheduled task runs beside the open chat.
+    final open = state.current;
+    if (!isDesktop) {
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await _waitFor(tester, find.text('Scheduled tasks'));
+    }
+    await tester.tap(find.text('Scheduled tasks'));
+    await _waitFor(tester, find.text('New task'));
+    await tester.tap(find.text('New task'));
+    await _waitFor(tester, find.text('Run now'));
+    await tester.enterText(find.byType(EditableText).last, 'Morning news');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.bySemanticsLabel('Sunday'));
+    await _hold(tester);
+    await _screenshot(tester, 'task');
+    await tester.scrollUntilVisible(
+      find.text('Save'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Save'));
+    await _waitFor(tester, find.text('Morning news'));
+    expect(
+      find.textContaining('Mon, Tue, Wed, Thu, Fri, Sat at 7:00'),
+      findsOne,
+    );
+    await _screenshot(tester, 'tasks');
+    // As if its time had come while the app was closed.
+    final task = state.tasks.single;
+    unawaited(
+      AppScope.schedulerOf(tester.element(find.text('New task'))).runNow(task),
+    );
+    await _waitFor(tester, find.text('Your scheduled task is ready'));
+    expect(state.current, same(open));
+    expect(
+      '${requests.last['messages']}',
+      contains('This is a scheduled task.'),
+    );
+    // Its tools are set to ask, and nobody could answer.
+    expect(requests.last['tools'], isNull);
+    await tester.tap(find.text('Open'));
+    await _waitFor(
+      tester,
+      find.textContaining('You said: Morning news', findRichText: true),
+    );
+    expect(state.current!.title, startsWith('Morning news · '));
+    await _screenshot(tester, 'task-result');
+    await state.deleteTask(task.id);
+
+    // A tool that changes something asks each time, whatever was chosen.
+    final toolbox = state.toolServers.single;
+    final [delete, lookUp] = toolbox.tools;
+    await state.setToolAccess(toolbox.id, ToolAccess.off, lookUp);
+    await state.setToolAccess(toolbox.id, ToolAccess.always, delete);
+    state.newChat();
+    unawaited(state.send('use the tool'));
+    for (var i = 0; i < 2; i++) {
+      await _waitFor(tester, find.text('Allow Delete page?'));
+      expect(find.text('This reply'), findsNothing);
+      if (i == 0) await _screenshot(tester, 'change');
+      await tester.tap(find.text('Allow once'));
+      await _hold(tester, const Duration(milliseconds: 300));
+    }
+    await _waitFor(tester, find.text('Used Delete page · 2 times'));
+    await state.setToolAccess(toolbox.id, ToolAccess.off, delete);
+    await state.setToolAccess(toolbox.id, ToolAccess.ask, lookUp);
+
     // A model that never stops asking for tools still has to answer.
     state.newChat();
     unawaited(state.send('never stop'));
@@ -769,6 +836,12 @@ Future<HttpServer> _startServer(
             },
             'tools/list' => {
               'tools': [
+                {
+                  'name': 'delete_page',
+                  'title': 'Delete page',
+                  'inputSchema': {'type': 'object'},
+                  'annotations': {'destructiveHint': true},
+                },
                 {
                   'name': 'look_up',
                   'title': 'Look up',

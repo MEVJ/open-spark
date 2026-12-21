@@ -61,7 +61,13 @@ class ToolServer {
   /// By tool name. Tools that are missing here are off.
   final Map<String, ToolAccess> access;
 
-  ToolAccess accessOf(McpTool tool) => access[tool.name] ?? ToolAccess.off;
+  /// Tools that change something always ask, whatever was chosen before.
+  ToolAccess accessOf(McpTool tool) {
+    final value = access[tool.name] ?? ToolAccess.off;
+    return tool.changesThings && value == ToolAccess.always
+        ? ToolAccess.ask
+        : value;
+  }
 
   int get toolsOn => tools.where((t) => accessOf(t) != ToolAccess.off).length;
 

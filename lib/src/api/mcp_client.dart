@@ -15,12 +15,17 @@ class McpTool {
     this.title = '',
     this.description = '',
     this.inputSchema = const {'type': 'object'},
+    this.changesThings = false,
   });
 
   final String name;
   final String title;
   final String description;
   final Map<String, Object?> inputSchema;
+
+  /// Whether the server says that this does more than read, such as sending or
+  /// deleting something. Servers that say nothing are taken as before.
+  final bool changesThings;
 
   String get label => title.isEmpty ? name : title;
 
@@ -29,6 +34,7 @@ class McpTool {
     'title': title,
     'description': description,
     'inputSchema': inputSchema,
+    if (changesThings) 'changes': true,
   };
 
   /// Null when the server's entry can't be used.
@@ -47,6 +53,13 @@ class McpTool {
           : title,
       description: text(json['description']),
       inputSchema: schema is Map ? schema.cast() : const {'type': 'object'},
+      // The first is how the app saves it.
+      changesThings:
+          json['changes'] == true ||
+          annotations is Map &&
+              annotations['readOnlyHint'] != true &&
+              (annotations['readOnlyHint'] == false ||
+                  annotations['destructiveHint'] == true),
     );
     final names = tool._headerNames.values;
     final valid = names.every((n) => n is String && _token.hasMatch(n));
@@ -76,6 +89,7 @@ class McpClient {
     this.url, {
     this.token,
     this.callTimeout = const Duration(minutes: 2),
+    this.approvalTimeout = const Duration(minutes: 10),
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
@@ -90,6 +104,7 @@ class McpClient {
   final Uri url;
   final String? token;
   final Duration callTimeout;
+  final Duration approvalTimeout;
   final http.Client _http;
 
   String? _version;
@@ -181,7 +196,8 @@ class McpClient {
           if (arguments[key] case final Object argument)
             'Mcp-Param-$value': _headerValue('$argument'),
       },
-      timeout: callTimeout,
+      // A gateway may first ask for approval on another device.
+      timeout: tool.changesThings ? approvalTimeout : callTimeout,
       cancel: cancel,
     );
     final _Json result;

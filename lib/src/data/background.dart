@@ -30,6 +30,9 @@ class BackgroundRunner {
   static const _channel = MethodChannel('open_spark/background');
 
   final AppState _state;
+
+  /// Also stops what this doesn't know about.
+  void Function()? onStop;
   AppLifecycleListener? _lifecycle;
   Timer? _asking;
   bool _isHidden = false;
@@ -82,6 +85,7 @@ class BackgroundRunner {
 
   void _stop() {
     _wasStopped = true;
+    onStop?.call();
     _state.stop();
     _state.reading?.cancel.cancel();
   }

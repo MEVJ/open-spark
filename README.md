@@ -83,6 +83,10 @@ The pictures follow the light or dark theme of your GitHub page. The
 |:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/research-dark.webp"><img src="docs/phone/research-light.webp" width="250" alt="Research with a report"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/question-dark.webp"><img src="docs/phone/question-light.webp" width="250" alt="It asks when it needs to know"></picture> |
 
+| Tasks at a time of day | Choose what each may use | Changes always ask |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tasks-dark.webp"><img src="docs/phone/tasks-light.webp" width="250" alt="Tasks at a time of day"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/task-dark.webp"><img src="docs/phone/task-light.webp" width="250" alt="Choose what each may use"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/change-dark.webp"><img src="docs/phone/change-light.webp" width="250" alt="Changes always ask"></picture> |
+
 ### 8. Keep it yours
 
 | Privacy and app lock | Encrypted backup | Usage |
@@ -140,6 +144,16 @@ The pictures follow the light or dark theme of your GitHub page. The
 - Works with any connected tool that can search. It takes a few minutes, and you
   can put the phone away meanwhile
 
+**Scheduled tasks**
+- Give your model something to do at a time of day, such as a news summary every
+  morning. It can use a preset, tools you allow for it, or research
+- The result is a new chat, with a notification on Android. It never says what the
+  task was
+- On Android, tasks also run while the app is closed, if the phone can reach your
+  server then. Allow exact times to start on the minute
+- On iPhones and computers, tasks run while the app is open. Everywhere, a missed
+  one runs when you open the app
+
 **Projects**
 - Group chats that share instructions and files
 - Ask about your files. Small ones go along whole. From larger ones, the app
@@ -153,6 +167,9 @@ The pictures follow the light or dark theme of your GitHub page. The
   have a web address. Enter the address and the app finds the tools
 - Every tool is off at first. Set each one to **Ask first** or **Always**. When
   asked, you see in plain words what would be sent, and to whom
+- Tools that can change something, such as sending or deleting, are marked. They
+  ask every time, and scheduled tasks never use them. This goes by what the tool's
+  server says about it
 - A calculator and the date and time, which run on your device
 
 **Files**

@@ -12,12 +12,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
 import 'package:open_spark/src/data/models.dart';
+import 'package:open_spark/src/data/schedule.dart';
 import 'package:open_spark/src/net/allowed_hosts.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
+import 'package:open_spark/src/ui/tasks_page.dart';
 
 /// Takes the pictures for the README and the website: every screen in light
 /// and dark, with example answers from a stand-in server. The name doesn't end
@@ -150,6 +152,19 @@ void main() {
     await shoot('research');
     await state.setToolAccess(tools.id, ToolAccess.ask, search);
 
+    final mail = await state.saveToolServer(
+      name: 'Mail',
+      url: '$address/mail',
+      apiKey: '',
+    );
+    await state.setToolAccess(mail.id, ToolAccess.ask);
+    await ask('Tell Ann that I will be there at five.');
+    await _waitFor(tester, find.text('Allow once'));
+    await shoot('change');
+    await tester.tap(find.text("Don't allow"));
+    await _hold(tester, 1500);
+    await state.deleteToolServer(mail.id);
+
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
     await _waitFor(tester, find.text('Add server'));
     await shoot('models');
@@ -226,6 +241,39 @@ void main() {
     await _hold(tester, 1000);
     await shoot('backup');
     navigator.pop();
+    await _hold(tester, 1000);
+
+    for (final (id, prompt, minute, days, isResearch) in [
+      (
+        'news',
+        'Summarize the most important news',
+        420,
+        {1, 2, 3, 4, 5},
+        false,
+      ),
+      ('dinner', 'Plan five quick dinners', 600, {6}, false),
+      ('phones', 'What changed in used phone prices?', 1080, {7}, true),
+    ]) {
+      await state.saveTask(
+        ScheduledTask(
+          id: id,
+          prompt: prompt,
+          minute: minute,
+          days: days,
+          isResearch: isResearch,
+          allowed: {tools.id},
+        ),
+      );
+    }
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const TasksPage()));
+    await _waitFor(tester, find.text('New task'));
+    await shoot('tasks');
+    await tester.tap(find.textContaining('important news'));
+    await _waitFor(tester, find.text('Run now'));
+    await shoot('task');
+    navigator
+      ..pop()
+      ..pop();
     await _hold(tester, 1000);
 
     if (!isDesktop) {
@@ -514,7 +562,8 @@ Future<HttpServer> _serve() async {
             'tokens': [known, variables['enable_thinking'] == false ? 0 : 1],
           });
         }
-      case '/mcp':
+      case '/mcp' || '/mail':
+        final isMail = request.uri.path == '/mail';
         final params = json['params'] as Map? ?? const {};
         answer({
           'jsonrpc': '2.0',
@@ -525,6 +574,16 @@ Future<HttpServer> _serve() async {
               '_meta': {
                 'io.modelcontextprotocol/serverInfo': {'name': 'Web tools'},
               },
+            },
+            'tools/list' when isMail => {
+              'tools': [
+                {
+                  'name': 'send_mail',
+                  'title': 'Send mail',
+                  'inputSchema': {'type': 'object'},
+                  'annotations': {'readOnlyHint': false},
+                },
+              ],
             },
             'tools/list' => {
               'tools': [
@@ -558,14 +617,17 @@ Future<HttpServer> _serve() async {
         final question = jsonEncode(
           messages.lastWhere((m) => m['role'] == 'user')['content'],
         );
+        final isLetter = question.contains('Tell Ann');
         final tools = json['tools'] as List? ?? const [];
         final search = tools
             .map((t) => ((t as Map)['function'] as Map)['name'] as String)
-            .where((name) => name.contains('web_search'))
+            .where((name) => name.contains('web_search') || isLetter)
             .firstOrNull;
         final searches =
             search != null &&
-            (question.contains('Fuji') || question.contains('Find out:')) &&
+            (isLetter ||
+                question.contains('Fuji') ||
+                question.contains('Find out:')) &&
             !messages.any((m) => m['role'] == 'tool');
         final text = switch (question) {
           final q when q.contains('Write a preset') => _blogPreset,
@@ -601,8 +663,11 @@ Future<HttpServer> _serve() async {
                     'index': 0,
                     'id': 'call_1',
                     'function': {
-                      'name': search,
-                      'arguments': '{"query":"Mount Fuji height"}',
+                      'name': isLetter ? 'send_mail' : search,
+                      'arguments': isLetter
+                          ? '{"to":"ann@example.com","text":"Hi Ann, '
+                                'I will be there at five. See you soon!"}'
+                          : '{"query":"Mount Fuji height"}',
                     },
                   },
                 ],

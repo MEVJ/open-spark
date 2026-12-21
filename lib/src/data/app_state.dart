@@ -23,6 +23,7 @@ import 'passages.dart';
 import 'preset_draft.dart';
 import 'question.dart';
 import 'research.dart';
+import 'schedule.dart';
 
 /// A tool call that waits for the user's answer.
 class ToolRequest {
@@ -47,15 +48,21 @@ class ReadingFile {
 
 /// Everything the screens show. One reply is generated at a time.
 class AppState extends ChangeNotifier {
-  AppState._(this._db);
+  AppState._(this._db, this.isUnattended);
 
-  static Future<AppState> load(AppDatabase db) async {
-    final state = AppState._(db);
+  static Future<AppState> load(
+    AppDatabase db, {
+    bool isUnattended = false,
+  }) async {
+    final state = AppState._(db, isUnattended);
     await state._read();
     return state;
   }
 
   final AppDatabase _db;
+
+  /// Runs scheduled tasks beside the state that the screens show.
+  final bool isUnattended;
   final _secure = const FlutterSecureStorage(
     // The other keychain needs a paid Apple developer account.
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
@@ -66,6 +73,8 @@ class AppState extends ChangeNotifier {
   List<Preset> presets = [];
   List<Project> projects = [];
   List<Chat> chats = [];
+  List<ScheduledTask> tasks = [];
+  Map<String, TaskRun> taskRuns = {};
   Chat? current;
   Selection _selection = const Selection();
 
@@ -98,6 +107,14 @@ class AppState extends ChangeNotifier {
       'You have used all tool calls for this answer, so no tool can be called '
       'any more. Give the complete answer now from what you have, and say what '
       'you could not find out.';
+
+  /// Instead of the hint about questions, as nobody could answer one.
+  static String _unattendedHint(DateTime now) {
+    final [date, time] = now.toIso8601String().split('T');
+    return 'This is a scheduled task. It is $date, ${time.substring(0, 5)} '
+        'for the person. They read the answer later, so ask nothing: choose '
+        'what is sensible and say in one sentence what you assumed.';
+  }
 
   /// Whether the calculator and clock may be used.
   bool builtInToolsOn = false;
@@ -205,6 +222,8 @@ class AppState extends ChangeNotifier {
       }
     }
     _allowHosts();
+    if (isUnattended) return;
+    await _readTasks();
     unawaited(refreshModels());
     for (final s in toolServers) {
       if (s.toolsOn > 0) unawaited(refreshTools(s.id));
@@ -286,6 +305,91 @@ class AppState extends ChangeNotifier {
     await _read();
     notifyListeners();
     return keysSaved;
+  }
+
+  // Scheduled tasks ---------------------------------------------------------
+
+  Future<void> _readTasks() async {
+    tasks = await _db.tasks();
+    taskRuns = {for (final t in tasks) t.id: ?await _db.taskRun(t.id)};
+  }
+
+  /// A new or changed task starts with its next time, not with one that has
+  /// already passed today.
+  Future<void> saveTask(ScheduledTask task) async {
+    final index = tasks.indexWhere((t) => t.id == task.id);
+    index < 0 ? tasks.add(task) : tasks[index] = task;
+    final run = taskRuns[task.id] = TaskRun(handled: DateTime.now());
+    await _db.putTaskRun(task.id, run);
+    await _db.putTasks(tasks);
+    notifyListeners();
+  }
+
+  Future<void> deleteTask(String id) async {
+    tasks.removeWhere((t) => t.id == id);
+    taskRuns.remove(id);
+    await _db.putTasks(tasks);
+    await _db.deleteTaskRun(id);
+    notifyListeners();
+  }
+
+  /// Takes over what tasks did beside this state.
+  Future<void> refreshTasks() async {
+    await _readTasks();
+    final known = {for (final c in chats) c.id};
+    chats.addAll([
+      for (final chat in await _db.chats())
+        if (!known.contains(chat.id)) chat,
+    ]);
+    _sortChats();
+    notifyListeners();
+  }
+
+  /// Runs [task] in a new chat. Without a chat in the result, it couldn't run
+  /// and should be tried again.
+  Future<(Chat?, String?)> runTask(ScheduledTask task) async {
+    assert(isUnattended);
+    // Nobody is there to allow a tool. This isn't saved.
+    toolServers = [
+      for (final server in toolServers)
+        server.withAccess({
+          for (final tool in server.tools)
+            // Never one that changes something.
+            if (!tool.changesThings &&
+                (server.accessOf(tool) == ToolAccess.always ||
+                    server.accessOf(tool) == ToolAccess.ask &&
+                        task.allowed.contains(server.id)))
+              tool.name: ToolAccess.always,
+        }),
+    ];
+    newChat();
+    _presetId = task.presetId;
+    if (preset?.selection case final choice?) _selection = choice;
+    await refreshModels();
+    if (modelErrors[_selection.providerId] case final error?) {
+      return (null, error);
+    }
+    researchNext = task.isResearch && canResearch;
+    final now = DateTime.now();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    await send(
+      task.prompt,
+      title: '${task.name} · ${now.day} ${months[now.month - 1]}',
+    );
+    final chat = current;
+    if (chat == null) return (null, 'Choose a model first.');
+    final replies = chat.messages!.where((m) => !m.isUser);
+    if (replies.length == 1 &&
+        replies.single.error != null &&
+        replies.single.text.trim().isEmpty) {
+      final error = replies.single.error;
+      await deleteChat(chat);
+      return (null, error);
+    }
+    return (chat, null);
   }
 
   // Providers ---------------------------------------------------------------
@@ -603,7 +707,8 @@ class AppState extends ChangeNotifier {
     } on Object {
       return 'Error: arguments must be a JSON object.';
     }
-    if (access == ToolAccess.ask && !_allowedForReply.contains(server.id)) {
+    if (access == ToolAccess.ask &&
+        (tool.changesThings || !_allowedForReply.contains(server.id))) {
       final request = toolRequest = ToolRequest(server, tool, arguments);
       notifyListeners();
       final allowed = await Future.any([
@@ -916,6 +1021,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> openChatById(String id) async {
+    if (!chats.any((c) => c.id == id)) await refreshTasks();
+    final chat = chats.where((c) => c.id == id).firstOrNull;
+    if (chat != null) await openChat(chat);
+  }
+
   Future<void> renameChat(Chat chat, String title) async {
     if (title.trim().isEmpty) return;
     chat.title = title.trim();
@@ -950,6 +1061,7 @@ class AppState extends ChangeNotifier {
   Future<void> send(
     String text, {
     List<Attachment> attachments = const [],
+    String? title,
   }) async {
     if (isBusy || (text.trim().isEmpty && attachments.isEmpty)) return;
     var chat = current;
@@ -960,7 +1072,7 @@ class AppState extends ChangeNotifier {
           : text.trim().split('\n').first;
       chat = Chat(
         id: newId(),
-        title: line.length > 60 ? '${line.substring(0, 60)}…' : line,
+        title: title ?? (line.length > 60 ? '${line.substring(0, 60)}…' : line),
         updatedAt: DateTime.now(),
         messages: [],
         projectId: project?.id,
@@ -1432,7 +1544,7 @@ class AppState extends ChangeNotifier {
           if (!_withoutHint.contains(toolKey)) ...[
             if (fromServers.isNotEmpty) sourcesHint,
             cardHint,
-            questionHint,
+            isUnattended ? _unattendedHint(DateTime.now()) : questionHint,
           ],
         ].join('\n\n');
         try {
