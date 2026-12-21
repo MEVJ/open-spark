@@ -431,7 +431,6 @@ class _Welcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
     return Align(
       alignment: const Alignment(0, 0.4),
       child: SingleChildScrollView(
@@ -439,7 +438,7 @@ class _Welcome extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              state.preset?.name ?? 'What are you working on?',
+              'What are you working on?',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
@@ -458,18 +457,7 @@ class _Welcome extends StatelessWidget {
                   subtitle: const Text('Charts, receipts, screenshots'),
                   onTap: onPhoto,
                 ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final preset in state.presets.take(6))
-                  ChoiceChip(
-                    label: Text(preset.name),
-                    selected: preset.id == state.preset?.id,
-                    onSelected: (on) => state.usePreset(on ? preset : null),
-                  ),
+                const PresetTile(),
               ],
             ),
           ],

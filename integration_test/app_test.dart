@@ -381,7 +381,19 @@ void main() {
         ],
       ),
     );
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('Blog writer, Buy well'), findsOne);
+    await _screenshot(tester, 'welcome-presets');
+    await tester.tap(find.text('Use a preset'));
+    await _waitFor(tester, find.text('No preset'));
+    await tester.tap(find.text('Buy well'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.preset?.id, 'buy');
+    await tester.tap(find.byTooltip('Use no preset'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.preset, isNull);
     state.usePreset(state.presets.firstWhere((p) => p.id == 'buy'));
+    await _hold(tester, const Duration(seconds: 2));
     await state.send('a phone');
     await _hold(tester);
     expect(find.byType(QuestionCard), findsOne);
