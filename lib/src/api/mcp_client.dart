@@ -451,7 +451,7 @@ class McpClient {
             : 'The tool server did not answer in time.',
       );
     } on http.ClientException catch (e) {
-      throw ApiException('Could not reach the tool server: ${e.message}');
+      throw ApiException(connectionProblem(e.message, server: 'tool server'));
     } finally {
       timer.cancel();
     }

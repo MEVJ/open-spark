@@ -71,4 +71,41 @@ void main() {
     expect(fileNameFor(r'a/b\c: "d"?'), 'a b c d.md');
     expect(fileNameFor('...'), 'Chat.md');
   });
+
+  test('takes written lists of sources out of the answer', () {
+    const list =
+        '- Reebelo Singapore — iPhone 15, refund policy: '
+        'https://reebelo.example/a | https://reebelo.example/b\n'
+        '- [CompAsia](https://compasia.example/iphone-15)';
+    for (final heading in [
+      '## Sources',
+      '**Sources:**',
+      'Sources',
+      '📚 Quellen:',
+    ]) {
+      final m = reply('Buy A.\n\n---\n\n$heading\n\n$list\n\nGood luck!', []);
+      expect(answerOf(m).answer, 'Buy A.\n\n\nGood luck!', reason: heading);
+      expect(titles(m), [
+        'Reebelo Singapore — iPhone 15, refund policy | reebelo.example',
+        'Reebelo Singapore — iPhone 15, refund policy | reebelo.example',
+        'CompAsia | compasia.example',
+      ]);
+    }
+    final named = reply('Buy A.\n\n**Sources:** CNET, Tom', ['Nothing.']);
+    expect(answerOf(named).answer, 'Buy A.');
+    expect(answerOf(named).listed, 'CNET, Tom');
+  });
+
+  test('leaves answers about sources alone', () {
+    for (final text in [
+      'Sources differ on this:\n- https://a.example says yes',
+      '## Sources of vitamin C\n- https://oranges.example',
+      'Energy:\n\nSources:\n- sun\n- wind',
+      '| Source | Price |\n|---|---|\n| https://a.example | 1 |',
+      '## Sources\n- https://only.example',
+      '```\nSources:\n- https://code.example\n```',
+    ]) {
+      expect(answerOf(reply(text, [])).answer, text);
+    }
+  });
 }

@@ -56,9 +56,8 @@ void main() {
 
   test('tells the model forms that the app can read', () {
     final forms = {
-      for (final line in cardHint.split('\n'))
-        if (line.indexOf(': {') case final i when i > 0)
-          line.substring(0, i): line.substring(i + 2),
+      for (final m in RegExp(r'```(\w+)\n(.*)\n```').allMatches(cardHint))
+        m[1]!: m[2]!,
     };
     final chart = forms['chart']!
         .replaceFirst(' or "bar" or "pie"', '')
@@ -87,6 +86,40 @@ void main() {
       expect(ticks.first, lessThanOrEqualTo(low));
       expect(ticks.last, greaterThanOrEqualTo(high));
       expect(ticks.length, inInclusiveRange(2, 7));
+    }
+  });
+
+  test('finds charts that a model wrote without a code block', () {
+    const json =
+        '{"type":"bar","title":"Prices","unit":"SGD","labels":["A {new}","B"],'
+        '"series":[{"name":"Price","values":[438,498]}]}';
+    const fenced = 'Before\n\n\n```chart\n$json\n```\n\n\nAfter';
+    for (final text in ['chart: $json', '**chart:** $json', '`chart: $json`']) {
+      expect(fenceCards('Before\n\n$text\n\nAfter'), fenced, reason: text);
+    }
+    expect(fenceCards('Before\n\n$json\n\nAfter'), fenced);
+    expect(fenceCards('chart:\n$json'), contains('```chart\n{'));
+    expect(
+      fenceCards('Here is a chart: $json'),
+      contains('Here is a \n```chart'),
+    );
+    // Still being written.
+    expect(fenceCards('chart: {"type":"ba'), '\n```chart\n{"type":"ba');
+  });
+
+  test('leaves other text and code blocks alone', () {
+    for (final text in [
+      'The chart: it shows {two} things.',
+      'chart: {"a": 1}',
+      '```json\n{"type":"bar","labels":["A"],"series":[{"values":[1]}]}\n```',
+      '```chart\n{"type":"bar"}\n```',
+      'A\n\n```chart\n{"type":"bar","labels":["A"],"series":[{"values":[1]}]}'
+          '\n```\n\n```chart\n{"type":"pie","labels":["A","B"],'
+          '"series":[{"values":[1,2]}]}\n```\n\nB',
+      '  ```weather\n  {"place":"X","now":{"temperature":1}}\n  ```',
+      '```chart\n{"type":"ba',
+    ]) {
+      expect(fenceCards(text), text);
     }
   });
 }

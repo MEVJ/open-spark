@@ -187,22 +187,84 @@ class WeatherData extends CardData {
   }
 }
 
+/// Keeps the web pages behind an answer in their own box.
+const sourcesHint =
+    'The app shows the web pages from tool results in a box under your answer. '
+    'So start with the result, and never write a list of sources, links or '
+    'searches. Name a source in a sentence only where it matters.';
+
 /// Tells the model what the app can draw, so that this works with the results
 /// of any tool and needs nothing special from a tool server.
 const cardHint =
-    'This app draws code blocks with the language "chart" or "weather" that '
-    'hold only JSON in these forms:\n'
-    'chart: {"type":"line" or "bar" or "pie","title":"...","unit":"...",'
-    '"labels":["..."],"series":[{"name":"...","values":[1,2]}]}\n'
-    'weather: {"place":"...","unit":"°C","now":{"time":"2026-01-31T14:00",'
+    'This app draws charts and the weather from fenced code blocks that hold '
+    'only JSON. Write the lines with the backticks exactly like this:\n'
+    '```chart\n{"type":"line" or "bar" or "pie","title":"...","unit":"...",'
+    '"labels":["..."],"series":[{"name":"...","values":[1,2]}]}\n```\n'
+    '```weather\n{"place":"...","unit":"°C","now":{"time":"2026-01-31T14:00",'
     '"temperature":1,"feels_like":1,"condition":"light rain","humidity":1,'
     '"wind":"1 km/h"},"days":[{"date":"2026-01-31","low":1,"high":1,'
-    '"condition":"clear","rain":1}]}\n'
+    '"condition":"clear","rain":1}]}\n```\n'
     'Use a chart when numbers are easier to understand that way, with at most '
     '${ChartData.maxSeries} series in the same unit. Use weather when asked '
     'about the weather of a place; "rain" is the chance in percent. Only use '
     'numbers from this chat or from tool results, and leave out what you '
     "don't know. Don't mention these blocks or repeat all their numbers.";
+
+final _bareCard = RegExp(
+  r'^[ \t]*(?!```)[`*_]*(?:(chart|weather)[`*_]*[ \t]*:?[`*_]*\s*(?=\{)'
+  r'|(?=\{\s*"type"\s*:\s*"(?:line|bar|pie)"))'
+  // In the middle of a line, only what can hardly be anything else.
+  r'|\bchart[`*_]*[ \t]*:[`*_]*\s*(?=\{\s*"type"\s*:)',
+  multiLine: true,
+  caseSensitive: false,
+);
+
+/// Puts charts and the weather into code blocks where a model forgot to, so
+/// that they are drawn and not shown as JSON.
+String fenceCards(String markdown) {
+  if (!markdown.contains('{')) return markdown;
+  final out = StringBuffer();
+  var done = 0;
+  for (final match in _bareCard.allMatches(markdown)) {
+    if (match.start < done) continue;
+    final fences = RegExp(
+      r'^[ \t]*(?:```|~~~)',
+      multiLine: true,
+    ).allMatches(markdown.substring(0, match.start));
+    if (fences.length.isOdd) continue;
+    final kind = match[1]?.toLowerCase() ?? 'chart';
+    final end = _endOfObject(markdown, match.end);
+    final json = markdown.substring(match.end, end);
+    // While it is still being written, the end is missing.
+    if (end != null && CardData.parse(kind, json) == null) continue;
+    out.write(markdown.substring(done, match.start));
+    out.write('\n```$kind\n$json');
+    if (end == null) return out.toString();
+    out.write('\n```\n');
+    done = end + RegExp('^[`*_]*').matchAsPrefix(markdown.substring(end))!.end;
+  }
+  out.write(markdown.substring(done));
+  return out.toString();
+}
+
+/// Where the JSON object that begins at [start] ends, or null if it doesn't.
+int? _endOfObject(String text, int start) {
+  var depth = 0;
+  var inString = false;
+  for (var i = start; i < text.length; i++) {
+    switch (text[i]) {
+      case r'\' when inString:
+        i++;
+      case '"':
+        inString = !inString;
+      case '{' when !inString:
+        depth++;
+      case '}' when !inString:
+        if (--depth == 0) return i + 1;
+    }
+  }
+  return null;
+}
 
 /// Rounds for reading: 1,234.5 or 12.3M.
 String formatNumber(double value, {bool compact = false}) {

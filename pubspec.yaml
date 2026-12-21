@@ -1,12 +1,13 @@
 name: open_spark
 description: "A private harness for your own AI models."
 publish_to: 'none'
-version: 1.1.0+3
+version: 1.2.0+4
 
 environment:
   sdk: ^3.14.3
 
 dependencies:
+  cryptography: 2.9.0
   file_selector: ^1.1.0
   flutter:
     sdk: flutter

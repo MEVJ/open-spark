@@ -5,6 +5,7 @@ import '../data/database.dart';
 import '../data/models.dart';
 import 'app.dart';
 import 'app_lock.dart';
+import 'backup_page.dart';
 import 'presets.dart';
 import 'provider_form.dart';
 import 'tool_servers.dart';
@@ -145,6 +146,19 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => open(const UsagePage()),
               ),
               const AppLockSwitch(),
+              ListTile(
+                leading: const Icon(Icons.archive_outlined),
+                title: const Text('Back up'),
+                subtitle: const Text('One encrypted file with everything'),
+                trailing: arrow,
+                onTap: () => open(const BackupPage()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.settings_backup_restore_rounded),
+                title: const Text('Restore a backup'),
+                trailing: arrow,
+                onTap: () => restoreBackup(context),
+              ),
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
                 title: const Text('Privacy'),

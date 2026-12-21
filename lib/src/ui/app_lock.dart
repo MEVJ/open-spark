@@ -172,7 +172,9 @@ class _LockGateState extends State<LockGate> {
 
 /// Only shown on devices that can recognise their user.
 class AppLockSwitch extends StatelessWidget {
-  const AppLockSwitch({super.key});
+  const AppLockSwitch({super.key, this.contentPadding});
+
+  final EdgeInsets? contentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +184,7 @@ class AppLockSwitch extends StatelessWidget {
       builder: (context, can) => can.data != true && !state.appLock
           ? const SizedBox.shrink()
           : SwitchListTile(
+              contentPadding: contentPadding,
               secondary: const Icon(Icons.lock_outline_rounded),
               title: const Text('App lock'),
               subtitle: const Text(

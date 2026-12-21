@@ -42,10 +42,18 @@ Future<List<XFile>> pickDocuments() => openFiles();
 
 /// Prepares a picked file on the device. PDF pages become images, because model
 /// servers don't accept PDF files; that also covers scanned documents.
-Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
+///
+/// A chat sends the whole text, unlike a project, so it has to be shorter.
+Future<Attachment> readAttachment(
+  XFile file, {
+  bool isPhoto = false,
+  bool forProject = false,
+}) async {
   final source = File(file.path);
+  // Windows paths can contain both kinds of slashes.
+  final name = p.basename(file.name);
   try {
-    final type = p.extension(file.name).toLowerCase();
+    final type = p.extension(name).toLowerCase();
     if (isPhoto || _imageTypes.contains(type)) {
       final bytes = isDesktop
           ? await _desktopImage(file.path)
@@ -54,17 +62,13 @@ Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
             }))!;
       // Phone photo pickers only give a number as the name.
       return Attachment(
-        name: isPhoto && !isDesktop ? 'Photo' : file.name,
+        name: isPhoto && !isDesktop ? 'Photo' : name,
         images: [bytes],
       );
     }
     if (type == '.pdf' && Platform.isLinux) {
       final pdf = await linuxPdfPages(file.path, maxPages: _maxPages);
-      return Attachment(
-        name: file.name,
-        images: pdf.pages,
-        pageCount: pdf.count,
-      );
+      return Attachment(name: name, images: pdf.pages, pageCount: pdf.count);
     }
     if (type == '.pdf') {
       final pdf = (await _channel.invokeMapMethod<String, Object?>('pdf', {
@@ -72,7 +76,7 @@ Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
         'maxPages': _maxPages,
       }))!;
       return Attachment(
-        name: file.name,
+        name: name,
         images: (pdf['pages']! as List).cast(),
         pageCount: pdf['count']! as int,
       );
@@ -83,34 +87,39 @@ Future<Attachment> readAttachment(XFile file, {bool isPhoto = false}) async {
       text = await Isolate.run(() => readDocx(File(path).readAsBytesSync()));
     } else {
       if (await source.length() > 4 * 1024 * 1024) {
-        throw AttachmentException('${file.name} is too large.');
+        throw AttachmentException('$name is too large.');
       }
       text = decodeText(await source.readAsBytes());
     }
     if (text.trim().isEmpty) {
-      throw AttachmentException('${file.name} has no text.');
+      throw AttachmentException('$name has no text.');
     }
-    return Attachment.text(file.name, text);
+    if (!forProject && text.length > 500000) {
+      throw AttachmentException(
+        '$name is too long for a chat. Add it to a project instead.',
+      );
+    }
+    return Attachment.text(name, text);
   } on PdfException catch (e) {
     throw AttachmentException(
       e.isMissingReader
           ? 'Install the poppler-utils package to read PDF files.'
           : e.isLocked
-          ? '${file.name} is protected by a password.'
-          : "${file.name} couldn't be read.",
+          ? '$name is protected by a password.'
+          : "$name couldn't be read.",
     );
   } on PlatformException catch (e) {
     throw AttachmentException(
       e.code == 'locked'
-          ? '${file.name} is protected by a password.'
-          : "${file.name} couldn't be read.",
+          ? '$name is protected by a password.'
+          : "$name couldn't be read.",
     );
   } on FormatException {
     throw AttachmentException(
-      "${file.name} isn't supported. Use a PDF, Word, text or image file.",
+      "$name isn't supported. Use a PDF, Word, text or image file.",
     );
   } on FileSystemException {
-    throw AttachmentException("${file.name} couldn't be read.");
+    throw AttachmentException("$name couldn't be read.");
   } finally {
     await _deleteCopy(source);
   }

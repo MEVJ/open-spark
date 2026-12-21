@@ -53,37 +53,61 @@ The pictures follow the light or dark theme of your GitHub page. The
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chat-dark.webp"><img src="docs/phone/chat-light.webp" width="250" alt="Code you can copy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/models-dark.webp"><img src="docs/phone/models-light.webp" width="250" alt="Model and effort"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/presets-dark.webp"><img src="docs/phone/presets-light.webp" width="250" alt="Presets"></picture> |
 
-### 3. Add files, get charts
+### 3. Let your model write a preset
+
+| Say what you want | Adjust the steps | They run one by one |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/preset-wish-dark.webp"><img src="docs/phone/preset-wish-light.webp" width="250" alt="Say what you want"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/preset-draft-dark.webp"><img src="docs/phone/preset-draft-light.webp" width="250" alt="Adjust the steps"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/preset-steps-dark.webp"><img src="docs/phone/preset-steps-light.webp" width="250" alt="They run one by one"></picture> |
+
+### 4. Add files, get charts
 
 | Ask about a photo | Charts | Weather |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/photo-dark.webp"><img src="docs/phone/photo-light.webp" width="250" alt="Ask about a photo"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chart-dark.webp"><img src="docs/phone/chart-light.webp" width="250" alt="Charts"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/weather-dark.webp"><img src="docs/phone/weather-light.webp" width="250" alt="Weather"></picture> |
 
-### 4. Give it tools, on your terms
+### 5. Keep work together
+
+| A project with its files | Answers from your files | Projects and chats |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/project-dark.webp"><img src="docs/phone/project-light.webp" width="250" alt="A project with its files"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/project-chat-dark.webp"><img src="docs/phone/project-chat-light.webp" width="250" alt="Answers from your files"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/history-dark.webp"><img src="docs/phone/history-light.webp" width="250" alt="Projects and chats"></picture> |
+
+### 6. Give it tools, on your terms
 
 | You decide what is sent | Sources you can check | Permission for each tool |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/permission-dark.webp"><img src="docs/phone/permission-light.webp" width="250" alt="You decide what is sent"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/sources-dark.webp"><img src="docs/phone/sources-light.webp" width="250" alt="Sources you can check"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tools-dark.webp"><img src="docs/phone/tools-light.webp" width="250" alt="Permission for each tool"></picture> |
 
-### 5. Keep it yours
+### 7. Keep it yours
 
-| Your chats | Privacy and app lock | Usage |
+| Privacy and app lock | Encrypted backup | Usage |
 |:---:|:---:|:---:|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/history-dark.webp"><img src="docs/phone/history-light.webp" width="250" alt="Your chats"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/privacy-dark.webp"><img src="docs/phone/privacy-light.webp" width="250" alt="Privacy and app lock"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/usage-dark.webp"><img src="docs/phone/usage-light.webp" width="250" alt="Usage"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/privacy-dark.webp"><img src="docs/phone/privacy-light.webp" width="250" alt="Privacy and app lock"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/backup-dark.webp"><img src="docs/phone/backup-light.webp" width="250" alt="Encrypted backup"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/usage-dark.webp"><img src="docs/phone/usage-light.webp" width="250" alt="Usage"></picture> |
 
 ## Features
 
 **Chat**
-- Streaming replies, with thinking in a collapsible grey box
+- Streaming replies
 - Copy buttons for code and replies, edit and resend, try again
 - Searchable chat history in the side menu. Pinned chats stay on top and are
   never cleaned up
 - Charts and weather cards, drawn on your device. The app tells the model how to
   write them, so they work with the results of any tool
-- Sources under answers that used web tools
+- A small circle shows how much of the model's context a chat uses. At 90% your
+  model sums up the older part by itself, or whenever you choose **Compact now**.
+  You still see the whole chat. Some servers don't tell how much fits, so compact
+  there yourself
+- Answers come first: thinking, tool calls and web sources stay in boxes that open
+  when you tap them
 - Share a chat as Markdown, and on Android share text, photos and files from
   other apps into a new chat
-- App lock with your face, fingerprint or device code (not on Linux)
+- Replies go on while the phone is locked or you use another app. Android shows a
+  notification with a stop button and tells you when the answer is ready. iPhones
+  allow about half a minute
+- Dictate messages and have replies read aloud, on Android, iPhone and Mac. Both
+  run on the device, and the buttons appear only if it can do that offline.
+  Dictation needs Android 12 or later
+- App lock with your face, fingerprint or device code (not on Linux). Turn it on
+  right on the first screen, or later in **Settings**
 - Light and dark themes that follow the device unless you choose
 
 **Models**
@@ -91,7 +115,20 @@ The pictures follow the light or dark theme of your GitHub page. The
 - One picker for model and thinking effort. The app finds out which
   effort levels a model accepts and offers only those. If the
   server can't tell, it goes by the model's name and may offer no choice
-- Presets with instructions, temperature and an optional fixed model
+- Presets with instructions, temperature and an optional fixed model. Each one
+  applies only to the chat you choose it in. Describe
+  what you want and your model writes the preset, or write it yourself
+- Presets can have steps, such as plan, draft and check, which run one after
+  another with your next message, once in each chat. If the connection drops,
+  continue from the step that failed
+
+**Projects**
+- Group chats that share instructions and files
+- Ask about your files. Small ones go along whole. From larger ones, the app
+  finds the passages that fit your question, on your device, and shows which
+  files it looked in
+- Your model reads PDF pages and photos once, when you add them, so scans work
+  too. Word and text files are read on the device
 
 **Tools**
 - Connects to [MCP](https://modelcontextprotocol.io) servers and gateways that
@@ -104,6 +141,11 @@ The pictures follow the light or dark theme of your GitHub page. The
 - Photos, PDFs, Word and text files
 - PDF pages are sent as images, up to 30 pages, so photos and PDFs need a
   model that accepts images. Text is read from Word files on the device
+
+**Backup**
+- One encrypted file with your chats, projects, presets, settings, servers and
+  API keys, to keep or to move to a new device. Only your password opens it
+- Restore it in **Settings** or on the app's first screen
 
 **Usage**
 - Tokens, speed and waiting time for each model
@@ -119,7 +161,11 @@ See the [privacy policy](PRIVACY.md). In short:
 - Images in replies are not loaded. Links show their address first and open in
   your browser only if you agree.
 - Chats, attached files and usage are kept in SQLite on the device. Chats that you
-  don't pin are deleted after 30 days without activity.
+  don't pin are deleted after 30 days without activity. Projects and their files
+  stay until you delete them.
+- Speech is never sent anywhere. The app uses only recognition and voices that
+  run on the device.
+- Backups are encrypted with your password (Argon2id and ChaCha20-Poly1305).
 - API keys are kept in the device's secure storage.
 
 Plain `http` is not encrypted. Outside your home network, use `https` or a

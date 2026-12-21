@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 20 December 2026
+Last updated: 21 December 2026
 
 This policy covers the Open Spark app, published by MEVJ.
 
@@ -12,6 +12,10 @@ crash reporting, and the developer receives no data from it.
 - Your chats, attached photos and files, and usage figures such as token
   counts. Chats that you don't pin are deleted after 30 days without
   activity, and you can delete any chat sooner in the app.
+- Summaries your model writes of long chats. They are kept and deleted with the
+  chat.
+- Your projects with their instructions and the text of their files, until you
+  delete them.
 - The addresses and names of the model servers and tool servers you add, the
   list of tools they offer, your presets and settings.
 - API keys, in your system's protected storage.
@@ -23,7 +27,10 @@ Linux, so delete your chats and servers in the app first.
 
 The app connects only to the model servers and tool servers you add. When you
 send a message, it sends the model server the message, earlier messages in the chat, attached photos
-and files, your preset and your API key. Whoever runs the server can read this,
+and files, your preset and your API key. In a project it also sends the
+project's instructions and the parts of its files that fit your question. PDF
+pages and photos that you add to a project are sent to the model server you
+chose, which turns them into text. Whoever runs the server can read this,
 and their own privacy policy applies.
 
 Tools from tool servers are off until you turn them on. When the model uses
@@ -38,6 +45,18 @@ again until the reply ends.
 Links open in your browser only after you confirm the address. When you share a
 chat, it goes to the app or place you choose. What other apps share with
 Open Spark stays on your device until you send it.
+
+Dictation and reading aloud use only recognition and voices that run on your
+device. The app doesn't keep recordings. If the language for dictation is
+missing, Android offers to download it, which your system then does under its
+own policy.
+
+A backup is a file encrypted with a password you choose. It holds everything
+listed above, including API keys, and goes only where you save or share it.
+Anyone with the file and the password can read it.
+
+While a reply is running, Android shows a notification. It is made on your phone,
+without any push service, and never contains text from your chats.
 
 With **App lock** on, your device checks your face, fingerprint or code. The app
 only learns whether that worked. App lock hides the app's screen and doesn't

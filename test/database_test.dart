@@ -52,7 +52,7 @@ void main() {
     expect((await db.usage()).single.replies, 1);
   });
 
-  test('keeps pinned chats, also after an update from version 2', () async {
+  test('keeps pinned chats, also after an update from version 1', () async {
     final chat = await add('old', 90);
     await db.putChat(chat..isPinned = true);
     await db.deleteExpired(now: now);
@@ -67,18 +67,37 @@ void main() {
     final old = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 2,
-        onCreate: (db, _) => db.execute(
-          'CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, '
-          'updated_at INTEGER NOT NULL, provider_id TEXT, model TEXT, '
-          'effort TEXT, preset_id TEXT)',
-        ),
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, '
+            'updated_at INTEGER NOT NULL, provider_id TEXT, model TEXT, '
+            'effort TEXT, preset_id TEXT)',
+          );
+          await db.execute(
+            'CREATE TABLE messages (chat_id TEXT NOT NULL REFERENCES chats '
+            '(id) ON DELETE CASCADE, position INTEGER NOT NULL, is_user '
+            'INTEGER NOT NULL, text TEXT NOT NULL, reasoning TEXT NOT NULL, '
+            'thinking_ms INTEGER, error TEXT, tools TEXT NOT NULL, '
+            'PRIMARY KEY (chat_id, position))',
+          );
+        },
       ),
     );
     await old.insert('chats', {'id': 'a', 'title': 'A', 'updated_at': 1});
     await old.close();
     final updated = await AppDatabase.open(databaseFactoryFfi, path: path);
     expect((await updated.chats()).single.isPinned, isFalse);
+    expect((await updated.chats()).single.summarized, 0);
+    final step = Message(
+      isUser: true,
+      text: 'Plan',
+      step: 'Step 1 of 2',
+      contextTokens: 7,
+    );
+    await updated.putMessage('a', 0, step);
+    final read = (await updated.messages('a')).single;
+    expect((read.step, read.contextTokens), ('Step 1 of 2', 7));
     await updated.close();
   });
 
@@ -113,9 +132,16 @@ void main() {
 
   test('updating a chat keeps its messages and choices', () async {
     final chat = await add('a', 1);
-    chat.title = 'Renamed';
+    chat
+      ..title = 'Renamed'
+      ..summary = 'So far'
+      ..summarized = 4;
     await db.putChat(chat);
-    expect((await db.chats()).single.title, 'Renamed');
+    final read = (await db.chats()).single;
+    expect(
+      (read.title, read.summary, read.summarized),
+      ('Renamed', 'So far', 4),
+    );
     expect((await db.chats()).single.selection.effort, Effort.high);
     expect(await db.messages('a'), hasLength(1));
   });

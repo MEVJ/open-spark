@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../api/mcp_client.dart';
@@ -125,12 +126,32 @@ class Selection {
   );
 }
 
-/// A saved way of working: instructions, plus optionally a model and effort.
+/// One of a preset's prompts, which run one after another.
+class PresetStep {
+  const PresetStep({this.title = '', required this.prompt});
+
+  final String title;
+  final String prompt;
+
+  Json toJson() => {'title': title, 'prompt': prompt};
+
+  factory PresetStep.fromJson(Json j) => PresetStep(
+    title: j['title'] as String? ?? '',
+    prompt: j['prompt'] as String,
+  );
+}
+
+/// Servers accept up to 2, but above this long replies turn into nonsense.
+const maxTemperature = 1.2;
+
+/// A saved way of working: instructions and steps, plus optionally a model and
+/// effort.
 class Preset {
   const Preset({
     required this.id,
     required this.name,
     this.instructions = '',
+    this.steps = const [],
     this.temperature,
     this.selection,
   });
@@ -138,6 +159,9 @@ class Preset {
   final String id;
   final String name;
   final String instructions;
+
+  /// Run once in a chat, with the next message. Empty for ordinary replies.
+  final List<PresetStep> steps;
   final double? temperature;
 
   /// Null keeps whatever model is in use.
@@ -147,6 +171,7 @@ class Preset {
     'id': id,
     'name': name,
     'instructions': instructions,
+    'steps': [for (final s in steps) s.toJson()],
     'temperature': temperature,
     'selection': selection?.toJson(),
   };
@@ -155,12 +180,66 @@ class Preset {
     id: j['id'] as String,
     name: j['name'] as String,
     instructions: j['instructions'] as String? ?? '',
-    temperature: (j['temperature'] as num?)?.toDouble(),
+    steps: [
+      for (final s in j['steps'] as List? ?? const [])
+        PresetStep.fromJson((s as Map).cast()),
+    ],
+    // Earlier versions allowed more.
+    temperature: switch (j['temperature']) {
+      final num t => min(t.toDouble(), maxTemperature),
+      _ => null,
+    },
     selection: j['selection'] is Map
         ? Selection.fromJson((j['selection'] as Map).cast())
         : null,
   );
 }
+
+/// Chats that share instructions and files.
+class Project {
+  const Project({required this.id, required this.name, this.instructions = ''});
+
+  final String id;
+  final String name;
+  final String instructions;
+
+  Json toRow() => {'id': id, 'name': name, 'instructions': instructions};
+
+  factory Project.fromRow(Json r) => Project(
+    id: r['id'] as String,
+    name: r['name'] as String,
+    instructions: r['instructions'] as String,
+  );
+}
+
+/// A file in a project, kept as text so that it can be searched.
+class ProjectFile {
+  const ProjectFile({
+    required this.id,
+    required this.name,
+    required this.length,
+    this.pages,
+  });
+
+  final String id;
+  final String name;
+
+  /// Characters of text.
+  final int length;
+
+  /// Pages that the model read, for PDFs.
+  final int? pages;
+
+  factory ProjectFile.fromRow(Json r) => ProjectFile(
+    id: r['id'] as String,
+    name: r['name'] as String,
+    length: r['length'] as int,
+    pages: r['pages'] as int?,
+  );
+}
+
+/// The name under which a reply lists the project files it was given.
+const projectFilesStep = 'Project files';
 
 /// A tool the model used while answering, and what came back.
 class ToolStep {
@@ -226,6 +305,8 @@ class Message {
     this.error,
     List<ToolStep>? tools,
     this.attachments = const [],
+    this.step,
+    this.contextTokens,
   }) : tools = tools ?? [];
 
   final bool isUser;
@@ -238,12 +319,20 @@ class Message {
   final List<ToolStep> tools;
   List<Attachment> attachments;
 
+  /// Set if a preset sent this message and not the user: 'Step 1 of 3: Plan'.
+  final String? step;
+
+  /// About how much of the context the chat takes up to and with this reply.
+  int? contextTokens;
+
   Json toRow() => {
     'is_user': isUser ? 1 : 0,
     'text': text,
     'reasoning': reasoning,
     'thinking_ms': thinkingMs,
     'error': error,
+    'step': step,
+    'context_tokens': contextTokens,
     'tools': jsonEncode([
       for (final t in tools) [t.name, t.arguments, t.result],
     ]),
@@ -255,6 +344,8 @@ class Message {
     reasoning: r['reasoning'] as String,
     thinkingMs: r['thinking_ms'] as int?,
     error: r['error'] as String?,
+    step: r['step'] as String?,
+    contextTokens: r['context_tokens'] as int?,
     tools: [
       for (final t in jsonDecode(r['tools'] as String) as List)
         ToolStep(t[0] as String, t[1] as String, t[2] as String),
@@ -270,7 +361,10 @@ class Chat {
     this.messages,
     this.selection = const Selection(),
     this.presetId,
+    this.projectId,
     this.isPinned = false,
+    this.summary,
+    this.summarized = 0,
   });
 
   final String id;
@@ -281,9 +375,14 @@ class Chat {
   List<Message>? messages;
   Selection selection;
   String? presetId;
+  String? projectId;
 
   /// Pinned chats stay on top and are never cleaned up.
   bool isPinned;
+
+  /// What the model gets instead of the first [summarized] messages.
+  String? summary;
+  int summarized;
 
   Json toRow() => {
     'id': id,
@@ -293,7 +392,10 @@ class Chat {
     'model': selection.model,
     'effort': selection.effort.name,
     'preset_id': presetId,
+    'project_id': projectId,
     'pinned': isPinned ? 1 : 0,
+    'summary': summary,
+    'summarized': summarized,
   };
 
   factory Chat.fromRow(Json r) => Chat(
@@ -306,7 +408,10 @@ class Chat {
       effort: Effort.parse(r['effort']),
     ),
     presetId: r['preset_id'] as String?,
+    projectId: r['project_id'] as String?,
     isPinned: r['pinned'] == 1,
+    summary: r['summary'] as String?,
+    summarized: r['summarized'] as int,
   );
 }
 

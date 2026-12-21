@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -10,9 +11,14 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
+import 'package:open_spark/src/data/models.dart';
+import 'package:open_spark/src/data/voice.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
+import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
+import 'package:open_spark/src/ui/markdown_view.dart';
+import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
 /// Runs the real app against a stand-in model server. It needs an app without
@@ -213,11 +219,59 @@ void main() {
     expect(tester.takeException(), isNull);
     await _hold(tester);
     await _screenshot(tester, 'tool-answer');
+    // What the tool did stays closed until it is tapped.
+    expect(find.textContaining('Look up: found'), findsNothing);
+    await tester.ensureVisible(find.text('Used Look up · 2 times'));
+    await tester.tap(find.text('Used Look up · 2 times'));
+    await _waitFor(tester, find.textContaining('Look up: found'));
+    await tester.tap(find.text('Used Look up · 2 times'));
+    await _hold(tester, const Duration(seconds: 1));
     await tester.ensureVisible(find.text('1 source'));
     await _hold(tester, const Duration(seconds: 1));
     await tester.tap(find.text('1 source'));
     await _waitFor(tester, find.text('A page about cats'));
     await _screenshot(tester, 'sources');
+
+    // A model that never stops asking for tools still has to answer.
+    state.newChat();
+    unawaited(state.send('never stop'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    await tester.tap(find.text('This reply'));
+    await _waitFor(
+      tester,
+      find.textContaining('You have used all tool calls', findRichText: true),
+    );
+    expect(find.text('Used Look up · 12 times'), findsOne);
+    expect(find.textContaining('tool_call>', findRichText: true), findsNothing);
+    expect(state.isBusy, isFalse);
+
+    // Models sometimes forget the code block around a chart.
+    state.newChat();
+    await state.send(
+      '\n\nchart: {"type":"bar","title":"Phones","unit":"SGD","labels":'
+      '["A","B"],"series":[{"name":"Price","values":[438,498]}]}\n\nDone.',
+    );
+    await _hold(tester);
+    expect(find.byType(DataCard), findsOne);
+    expect(tester.takeException(), isNull);
+
+    // A list of sources that the model wrote belongs in the closed box.
+    state.newChat();
+    await state.send(
+      'Buy A.\n\n---\n\n## Sources\n\n'
+      '- Shop A, prices: https://shop.example/a\n'
+      '- Shop B: https://shop.example/b',
+    );
+    await _hold(tester);
+    expect(find.text('2 sources'), findsOne);
+    expect(
+      find.descendant(
+        of: find.byType(MarkdownView),
+        matching: find.textContaining('shop.example', findRichText: true),
+      ),
+      findsNothing,
+    );
+    await _screenshot(tester, 'written_sources');
 
     // Draws charts and the weather, also when the numbers are shown.
     state.newChat();
@@ -268,6 +322,185 @@ void main() {
       );
       await _hold(tester, const Duration(seconds: 1));
     }
+
+    // The model writes a preset with steps, which then run one after another.
+    state.newChat();
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Presets'));
+    await _waitFor(tester, find.text('New preset'));
+    await tester.tap(find.text('New preset'));
+    await _waitFor(tester, find.text('Write preset'));
+    await _screenshot(tester, 'preset-wish');
+    await tester.enterText(find.byType(EditableText).last, 'a blog post');
+    await tester.tap(find.text('Write preset'));
+    await _waitFor(tester, find.text('Change preset'));
+    expect(find.text('Blog writer'), findsOne);
+    expect(find.text('Step 2'), findsOne);
+    expect(tester.takeException(), isNull);
+    await _hold(tester);
+    await _screenshot(tester, 'preset-draft');
+    await tester.tap(find.text('Save'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.preset?.steps, hasLength(2));
+    final asked = requests.length;
+    await state.send('my notes');
+    await _hold(tester);
+    expect(find.text('Step 2 of 2: Shorten'), findsOne);
+    expect(state.isBusy, isFalse);
+    expect(requests.length - asked, 2);
+    expect(
+      [for (final m in requests.last['messages']! as List) (m as Map)['role']]
+          .skipWhile((role) => role == 'system'),
+      ['user', 'assistant', 'user'],
+    );
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'preset-steps');
+    await state.send('thanks');
+    expect(requests.length - asked, 3, reason: 'steps run once in a chat');
+    state.newChat();
+    expect(state.preset, isNull, reason: 'a preset stays in its chat');
+
+    // The model works from a summary once the chat is compacted.
+    String given() => [
+      for (final m in requests.last['messages']! as List)
+        if ((m as Map)['role'] != 'system') m['content'],
+    ].join('|');
+    await state.send('my cat is called Miso');
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Context: 0% used'));
+    await _waitFor(tester, find.text('Compact now'));
+    await _screenshot(tester, 'context');
+    await tester.tap(find.text('Compact now'));
+    await _waitFor(tester, find.textContaining('Compacted:'));
+    expect(given(), contains('Miso'));
+    expect(given(), contains('Summarize this chat'));
+    await state.send('hello again');
+    expect(given(), startsWith('Summary of the earlier part of this chat:'));
+    expect(given(), isNot(contains('Miso')));
+
+    // At 90% it happens by itself. The stand-in model repeats the text.
+    await state.send('long ' * 12000);
+    expect(state.contextShare, greaterThan(0.9));
+    final before = requests.length;
+    await state.send('and now?');
+    expect(requests.length - before, 2);
+    expect(given().length, lessThan(5000));
+    expect(given(), endsWith('and now?'));
+    expect(state.contextShare, lessThan(0.1));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    state.newChat();
+
+    // A project's instructions and files go along with each question.
+    await state.saveProject(
+      const Project(id: 'p', name: 'House move', instructions: 'Be kind.'),
+    );
+    final project = state.projectOf('p')!;
+    await state.addProjectFile(
+      project,
+      Attachment.text('lease.txt', 'The notice period is three months.'),
+    );
+    await state.addProjectFile(
+      project,
+      await readAttachment(await _write('two.pdf', _pdf())),
+    );
+    state.newChat(project: project);
+    await state.send('notice period?');
+    final sent = jsonEncode(requests.last);
+    expect(sent, contains('three months'));
+    expect(sent, contains('two.pdf'));
+    expect(sent, contains('Be kind.'));
+    await _hold(tester);
+    expect(find.text('Looked in lease.txt, two.pdf'), findsOne);
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'project-chat');
+    final context = tester.element(find.byType(Navigator).first);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    expect(context.mounted, isTrue);
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const ProjectPage(id: 'p')),
+    );
+    await _waitFor(tester, find.textContaining('2 pages'));
+    await _hold(tester);
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'project');
+    navigator.pop();
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.project, isNotNull);
+    await tester.tap(find.byTooltip('New chat'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.project, isNull, reason: 'a new chat is outside of projects');
+    expect(find.byTooltip('New chat'), findsNothing);
+    await state.openChat(state.chats.first);
+    await _hold(tester, const Duration(seconds: 1));
+
+    // Reading aloud ends by itself, with the device's own voice.
+    if (!isDesktop && voice.canSpeak) {
+      state.newChat();
+      await state.send('hello');
+      await _hold(tester);
+      await tester.tap(find.byTooltip('Read aloud').first);
+      await _hold(tester, const Duration(seconds: 1));
+      debugPrint('Speaking: ${voice.speaking != null}');
+      for (var i = 0; i < 60 && voice.speaking != null; i++) {
+        await _hold(tester, const Duration(seconds: 1));
+      }
+      expect(voice.speaking, isNull);
+    }
+    debugPrint('Voice: listen ${voice.canListen}, speak ${voice.canSpeak}');
+
+    // A backup brings back everything, including keys.
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const BackupPage()));
+    await _hold(tester, const Duration(seconds: 1));
+    await _screenshot(tester, 'backup');
+    navigator.pop();
+    final backup = await state.backUp('correct horse');
+    final chats = state.chats.length;
+    final keys = [for (final s in state.toolServers) state.apiKeyOf(s.id)];
+    expect(keys, isNot(contains('')));
+    for (final p in [...state.providers]) {
+      await state.deleteProvider(p);
+    }
+    for (final s in [...state.toolServers]) {
+      await state.deleteToolServer(s.id);
+    }
+    await state.deleteProject(project);
+    await state.deleteChat(state.chats.first);
+    await _waitFor(tester, find.text('Restore a backup'));
+    await _hold(tester, const Duration(seconds: 1));
+    await _screenshot(tester, 'onboarding-restore');
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => RestorePage(backup)),
+    );
+    await _waitFor(tester, find.byType(RestorePage));
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.enterText(find.byType(EditableText).last, 'wrong');
+    await tester.tap(find.byType(FilledButton).last);
+    await _waitFor(tester, find.textContaining('password is wrong'));
+    await _screenshot(tester, 'restore');
+    await tester.tap(find.byType(EditableText).last);
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.enterText(find.byType(EditableText).last, 'correct horse');
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byType(FilledButton).last);
+    await _waitFor(tester, find.text('Backup restored'));
+    // It covers the buttons at the bottom for a moment.
+    for (
+      var i = 0;
+      i < 20 && find.byType(SnackBar).evaluate().isNotEmpty;
+      i++
+    ) {
+      await _hold(tester, const Duration(milliseconds: 500));
+    }
+    expect(state.chats, hasLength(chats));
+    expect(state.projects.single.name, 'House move');
+    expect(await state.projectFiles(state.projects.single), hasLength(2));
+    expect([for (final s in state.toolServers) state.apiKeyOf(s.id)], keys);
+    await state.send('still works');
+    expect(jsonEncode(requests.last), contains('still works'));
+    expect(tester.takeException(), isNull);
 
     if (isDesktop) {
       state.setThemeMode(ThemeMode.dark);
@@ -444,10 +677,20 @@ Future<HttpServer> _startServer(
       response.headers.set('content-type', 'text/event-stream');
       final tools = json['tools'] as List?;
       final messages = json['messages']! as List;
+      final neverStops = messages.any(
+        (m) => (m as Map)['content'] == 'never stop',
+      );
+      // Like a real model that wasn't told that the tools are gone.
+      final writesCall =
+          neverStops &&
+          tools == null &&
+          requests[requests.length - 2]['tools'] != null;
       final wantsTool =
           tools != null &&
-          messages.any((m) => (m as Map)['content'] == 'use the tool') &&
-          messages.where((m) => (m as Map)['role'] == 'tool').length < 2;
+          (neverStops ||
+              messages.any((m) => (m as Map)['content'] == 'use the tool') &&
+                  messages.where((m) => (m as Map)['role'] == 'tool').length <
+                      2);
       for (final delta in [
         if (wantsTool)
           {
@@ -464,8 +707,23 @@ Future<HttpServer> _startServer(
           }
         else ...[
           {'reasoning_content': 'Thinking it over.'},
-          {'content': 'You said: '},
-          {'content': '$text'},
+          if (writesCall)
+            {
+              'content':
+                  'Let me look.<tool_call>\n<function=look_up>\n'
+                  '</function>\n</tool_call>',
+            }
+          else if ('$text'.startsWith('Write a preset'))
+            {
+              'content':
+                  '{"name": "Blog writer", "instructions": "Be brief.", '
+                  '"steps": [{"title": "Draft", "prompt": "Write it."}, '
+                  '{"title": "Shorten", "prompt": "Halve it."}]}',
+            }
+          else ...[
+            {'content': 'You said: '},
+            {'content': '$text'},
+          ],
         ],
       ]) {
         response.write(

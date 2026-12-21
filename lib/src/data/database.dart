@@ -1,18 +1,23 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqlite_api.dart';
 
+import 'backup.dart';
 import 'models.dart';
 
 /// Chats, metrics and settings, in one SQLite file on the device.
 class AppDatabase {
-  AppDatabase._(this._db);
+  AppDatabase._(this._db, this._factory);
 
   /// Metrics, and chats that aren't pinned, are deleted after this long.
   static const retention = Duration(days: 30);
 
+  static const _version = 5;
+
   final Database _db;
+  final DatabaseFactory _factory;
 
   static Future<AppDatabase> open(
     DatabaseFactory factory, {
@@ -21,7 +26,7 @@ class AppDatabase {
     final db = await factory.openDatabase(
       path ?? p.join(await factory.getDatabasesPath(), 'chat.db'),
       options: OpenDatabaseOptions(
-        version: 3,
+        version: _version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
@@ -37,10 +42,26 @@ class AppDatabase {
               'ALTER TABLE chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
             );
           }
+          if (from < 4) {
+            await db.execute('ALTER TABLE messages ADD COLUMN step TEXT');
+            await db.execute('ALTER TABLE chats ADD COLUMN project_id TEXT');
+            await db.execute(_projects);
+            await db.execute(_projectFiles);
+          }
+          if (from < 5) {
+            await db.execute(
+              'ALTER TABLE messages ADD COLUMN context_tokens INTEGER',
+            );
+            await db.execute('ALTER TABLE chats ADD COLUMN summary TEXT');
+            await db.execute(
+              'ALTER TABLE chats ADD COLUMN summarized INTEGER NOT NULL '
+              'DEFAULT 0',
+            );
+          }
         },
       ),
     );
-    return AppDatabase._(db);
+    return AppDatabase._(db, factory);
   }
 
   /// One row per image, as Android can't read rows over 2 MB.
@@ -58,6 +79,20 @@ class AppDatabase {
         ON DELETE CASCADE
     )''';
 
+  static const _projects = '''CREATE TABLE projects (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      instructions TEXT NOT NULL
+    )''';
+
+  static const _projectFiles = '''CREATE TABLE project_files (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      pages INTEGER,
+      text TEXT NOT NULL
+    )''';
+
   static const _schema = [
     'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
     '''CREATE TABLE chats (
@@ -68,7 +103,10 @@ class AppDatabase {
       model TEXT,
       effort TEXT,
       preset_id TEXT,
-      pinned INTEGER NOT NULL DEFAULT 0
+      project_id TEXT,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      summary TEXT,
+      summarized INTEGER NOT NULL DEFAULT 0
     )''',
     'CREATE INDEX chats_updated ON chats (updated_at)',
     '''CREATE TABLE messages (
@@ -79,6 +117,8 @@ class AppDatabase {
       reasoning TEXT NOT NULL,
       thinking_ms INTEGER,
       error TEXT,
+      step TEXT,
+      context_tokens INTEGER,
       tools TEXT NOT NULL,
       PRIMARY KEY (chat_id, position)
     )''',
@@ -96,9 +136,95 @@ class AppDatabase {
     )''',
     'CREATE INDEX metrics_created ON metrics (created_at)',
     _attachments,
+    _projects,
+    _projectFiles,
   ];
 
   Future<void> close() => _db.close();
+
+  /// The whole database as a file, for a backup.
+  Future<Uint8List> snapshot() async {
+    // Moves recent changes from SQLite's side file into the main one.
+    await _db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+    return _db.transaction(
+      (_) => File(_db.path).readAsBytes(),
+      exclusive: true,
+    );
+  }
+
+  /// Replaces everything with a [snapshot], or changes nothing if that fails.
+  /// The backup's chats get older by [age] less, so that those from an old
+  /// backup aren't cleaned up at once.
+  Future<void> restore(Uint8List snapshot, {required Duration age}) async {
+    final temporaryPath = '${_db.path}.restore';
+    const broken = BackupException('This backup is damaged.');
+    if (snapshot.length < 100) throw broken;
+    final version = ByteData.sublistView(snapshot, 60, 64).getUint32(0);
+    if (version > _version) {
+      throw const BackupException(
+        'This backup is from a newer version of the app. Update the app first.',
+      );
+    }
+    final file = File(temporaryPath);
+    try {
+      await file.writeAsBytes(snapshot, flush: true);
+      // Also brings a backup from an older version up to date.
+      final copy = await open(_factory, path: temporaryPath);
+      try {
+        final check = await copy._db.rawQuery('PRAGMA quick_check');
+        if (check.firstOrNull?.values.first != 'ok') throw broken;
+      } finally {
+        await copy.close();
+      }
+      await _db.execute('ATTACH DATABASE ? AS backup', [temporaryPath]);
+      try {
+        await _db.transaction((t) async {
+          // The screen lock is a choice for one device.
+          final lock = await t.query('settings', where: "key = 'lock'");
+          for (final table in _tables.reversed) {
+            await t.delete(table);
+          }
+          for (final table in _tables) {
+            final columns = [
+              for (final row in await t.rawQuery(
+                'PRAGMA main.table_info($table)',
+              ))
+                row['name'],
+            ].join(', ');
+            await t.execute(
+              'INSERT INTO main.$table ($columns) '
+              'SELECT $columns FROM backup.$table',
+            );
+          }
+          await t.delete('settings', where: "key = 'lock'");
+          if (lock.firstOrNull case final row?) await t.insert('settings', row);
+          await t.rawUpdate('UPDATE chats SET updated_at = updated_at + ?', [
+            age.isNegative ? 0 : age.inMilliseconds,
+          ]);
+        });
+      } finally {
+        await _db.execute('DETACH DATABASE backup');
+      }
+    } on DatabaseException {
+      throw broken;
+    } finally {
+      for (final end in const ['', '-journal', '-wal', '-shm']) {
+        final left = File('$temporaryPath$end');
+        if (left.existsSync()) left.deleteSync();
+      }
+    }
+  }
+
+  /// Parents before the tables that refer to them.
+  static const _tables = [
+    'settings',
+    'projects',
+    'project_files',
+    'chats',
+    'messages',
+    'attachments',
+    'metrics',
+  ];
 
   Future<void> deleteExpired({DateTime? now}) async {
     final cutoff = (now ?? DateTime.now())
@@ -229,6 +355,86 @@ class AppDatabase {
 
   Future<void> deleteChat(String id) =>
       _db.delete('chats', where: 'id = ?', whereArgs: [id]);
+
+  Future<List<Project>> projects() async => [
+    for (final row in await _db.query('projects', orderBy: 'name'))
+      Project.fromRow(row),
+  ];
+
+  /// Updates in place: replacing the row would delete its files.
+  Future<void> putProject(Project project) => _db.transaction((t) async {
+    final row = project.toRow();
+    final changed = await t.update(
+      'projects',
+      row,
+      where: 'id = ?',
+      whereArgs: [project.id],
+    );
+    if (changed == 0) await t.insert('projects', row);
+  });
+
+  /// Deletes the project and its files. Its chats stay.
+  Future<void> deleteProject(String id) => _db.transaction((t) async {
+    await t.delete('projects', where: 'id = ?', whereArgs: [id]);
+    await t.update(
+      'chats',
+      {'project_id': null},
+      where: 'project_id = ?',
+      whereArgs: [id],
+    );
+  });
+
+  Future<List<ProjectFile>> projectFiles(String projectId) async => [
+    for (final row in await _db.rawQuery(
+      'SELECT id, name, pages, LENGTH(text) AS length FROM project_files '
+      'WHERE project_id = ? ORDER BY rowid',
+      [projectId],
+    ))
+      ProjectFile.fromRow(row),
+  ];
+
+  /// The name and text of each file.
+  Future<List<({String name, String text})>> projectTexts(
+    String projectId,
+  ) async {
+    final files = await projectFiles(projectId);
+    return [
+      for (final file in files)
+        (name: file.name, text: await _projectText(file)),
+    ];
+  }
+
+  /// In parts, as Android can't read rows over 2 MB.
+  Future<String> _projectText(ProjectFile file) async {
+    const part = 400000;
+    final text = StringBuffer();
+    for (var start = 1; start <= file.length; start += part) {
+      final rows = await _db.rawQuery(
+        'SELECT substr(text, ?, ?) AS part FROM project_files WHERE id = ?',
+        [start, part, file.id],
+      );
+      // It may have been deleted meanwhile.
+      if (rows.isEmpty) break;
+      text.write(rows.single['part']);
+    }
+    return text.toString();
+  }
+
+  Future<void> addProjectFile(
+    String projectId, {
+    required String name,
+    required String text,
+    int? pages,
+  }) => _db.insert('project_files', {
+    'id': newId(),
+    'project_id': projectId,
+    'name': name,
+    'pages': pages,
+    'text': text,
+  });
+
+  Future<void> deleteProjectFile(String id) =>
+      _db.delete('project_files', where: 'id = ?', whereArgs: [id]);
 
   Future<void> addMetric(Metric metric) =>
       _db.insert('metrics', metric.toRow());

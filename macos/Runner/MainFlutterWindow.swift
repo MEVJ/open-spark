@@ -12,6 +12,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     PdfReader.register(with: flutterViewController.engine.binaryMessenger)
+    Voice.register(with: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }
