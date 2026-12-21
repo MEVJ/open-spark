@@ -128,21 +128,37 @@ class _ToolServerPageState extends State<ToolServerPage> {
                 title: const Text('All tools'),
                 trailing: _AccessMenu(
                   value: _shared(server),
+                  canBeAlways: server.tools.any((t) => !t.changesThings),
                   onChanged: (v) => state.setToolAccess(server.id, v),
                 ),
               ),
             for (final tool in server.tools)
               ListTile(
                 title: Text(tool.label),
-                subtitle: tool.description.isEmpty
+                subtitle: tool.description.isEmpty && !tool.changesThings
                     ? null
-                    : Text(
-                        tool.description,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (tool.changesThings)
+                            Text(
+                              'Can change things. Asks every time',
+                              style: TextStyle(
+                                color: colors.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          if (tool.description.isNotEmpty)
+                            Text(
+                              tool.description,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
                       ),
                 trailing: _AccessMenu(
                   value: server.accessOf(tool),
+                  canBeAlways: !tool.changesThings,
                   onChanged: (v) => state.setToolAccess(server.id, v, tool),
                 ),
               ),
@@ -244,7 +260,13 @@ String toolServerStatus(ToolServer server) =>
     '${server.toolsOn} of ${_count(server.tools.length)} on';
 
 class _AccessMenu extends StatelessWidget {
-  const _AccessMenu({required this.value, required this.onChanged});
+  const _AccessMenu({
+    required this.value,
+    required this.onChanged,
+    this.canBeAlways = true,
+  });
+
+  final bool canBeAlways;
 
   final ToolAccess? value;
   final ValueChanged<ToolAccess> onChanged;
@@ -258,7 +280,8 @@ class _AccessMenu extends StatelessWidget {
       style: Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 14),
       items: [
         for (final access in ToolAccess.values)
-          DropdownMenuItem(value: access, child: Text(access.label)),
+          if (canBeAlways || access != ToolAccess.always)
+            DropdownMenuItem(value: access, child: Text(access.label)),
       ],
       onChanged: (v) {
         if (v != null) onChanged(v);
@@ -314,18 +337,32 @@ class ToolRequestCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.primary),
+        border: Border.all(
+          color: tool.changesThings ? colors.error : colors.primary,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Allow ${tool.label}?', style: theme.textTheme.titleSmall),
           const SizedBox(height: 2),
+          if (tool.changesThings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'This can change something. Check what it will do.',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.error,
+                ),
+              ),
+            ),
           Text(
             '${arguments.isEmpty ? 'This asks' : 'This is sent to'} '
-            '${server.name} (${Uri.parse(server.url).host}). '
-            '“This reply” also covers its other tools set to '
-            '“Ask first”.',
+            '${server.name} (${Uri.parse(server.url).host}).'
+            '${tool.changesThings ? '' : ' “This reply” also covers its other '
+                      'tools set to “Ask first”.'}',
             style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
           ),
           if (arguments.isNotEmpty)
@@ -374,12 +411,24 @@ class ToolRequestCard extends StatelessWidget {
                 () => state.answerTool(false),
                 OutlinedButton.new,
               ),
-              _answer('Once', () => state.answerTool(true), OutlinedButton.new),
-              _answer(
-                'This reply',
-                () => state.answerTool(true, forReply: true),
-                FilledButton.new,
-              ),
+              if (tool.changesThings)
+                _answer(
+                  'Allow once',
+                  () => state.answerTool(true),
+                  FilledButton.new,
+                )
+              else ...[
+                _answer(
+                  'Once',
+                  () => state.answerTool(true),
+                  OutlinedButton.new,
+                ),
+                _answer(
+                  'This reply',
+                  () => state.answerTool(true, forReply: true),
+                  FilledButton.new,
+                ),
+              ],
             ],
           ),
         ],

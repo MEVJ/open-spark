@@ -40,13 +40,20 @@ class MainActivity : FlutterFragmentActivity() {
         // Android repeats the last intent when it restores the app or opens it from the recents.
         val isOld = savedInstanceState != null ||
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (!isOld) keepShared(intent)
+        if (!isOld) {
+            keepShared(intent)
+            Tasks.chat = intent.getStringExtra(Background.CHAT)
+        }
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (keepShared(intent)) shareChannel?.invokeMethod("shared", null)
+        intent.getStringExtra(Background.CHAT)?.let {
+            Tasks.chat = it
+            Tasks.open?.invokeMethod("open", null)
+        }
     }
 
     private fun keepShared(intent: Intent): Boolean {
@@ -60,6 +67,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger, worker)
         background = Background(this, flutterEngine.dartExecutor.binaryMessenger)
+        Tasks.connect(this, flutterEngine.dartExecutor.binaryMessenger)
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "open_spark/app")
             .apply {
                 setMethodCallHandler { call, result ->
@@ -136,6 +144,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         voice?.close()
         background?.close()
+        Tasks.disconnect()
         worker.shutdown()
         super.onDestroy()
     }

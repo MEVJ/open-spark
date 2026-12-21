@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:sqflite/sqlite_api.dart';
 
 import 'backup.dart';
 import 'models.dart';
+import 'schedule.dart';
 
 /// Chats, metrics and settings, in one SQLite file on the device.
 class AppDatabase {
@@ -253,6 +255,50 @@ class AppDatabase {
     'key': key,
     'value': value,
   }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<List<ScheduledTask>> tasks() async => [
+    for (final item in jsonDecode(await setting('tasks') ?? '[]') as List)
+      ScheduledTask.fromJson((item as Map).cast()),
+  ];
+
+  Future<void> putTasks(List<ScheduledTask> tasks) =>
+      putSetting('tasks', jsonEncode([for (final t in tasks) t.toJson()]));
+
+  Future<TaskRun?> taskRun(String id) async {
+    final value = await setting('task_$id');
+    return value == null
+        ? null
+        : TaskRun.fromJson((jsonDecode(value) as Map).cast());
+  }
+
+  Future<void> putTaskRun(String id, TaskRun run) =>
+      putSetting('task_$id', jsonEncode(run.toJson()));
+
+  Future<void> deleteTaskRun(String id) =>
+      _db.delete('settings', where: 'key = ?', whereArgs: ['task_$id']);
+
+  /// Returns false if a run for this time has already begun, for example in
+  /// the background.
+  Future<bool> claimTask(String id, DateTime time) =>
+      _db.transaction((t) async {
+        final rows = await t.query(
+          'settings',
+          where: 'key = ?',
+          whereArgs: ['task_$id'],
+        );
+        if (rows.isEmpty) return false;
+        final run = TaskRun.fromJson(
+          (jsonDecode(rows.single['value'] as String) as Map).cast(),
+        );
+        if (!time.isAfter(run.handled)) return false;
+        await t.update(
+          'settings',
+          {'value': jsonEncode(TaskRun(handled: time).toJson())},
+          where: 'key = ?',
+          whereArgs: ['task_$id'],
+        );
+        return true;
+      });
 
   /// Newest first, without messages.
   Future<List<Chat>> chats() async => [

@@ -18,6 +18,7 @@ import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
 import 'package:open_spark/src/ui/markdown_view.dart';
+import 'package:open_spark/src/ui/question_card.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
@@ -232,6 +233,128 @@ void main() {
     await _waitFor(tester, find.text('A page about cats'));
     await _screenshot(tester, 'sources');
 
+    // Research plans, searches for each question and reports.
+    state.newChat();
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Add photos or files'));
+    await _waitFor(tester, find.text('Files'));
+    await _screenshot(tester, 'add-menu');
+    await tester.tap(find.text('Research').last);
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.researchNext, isTrue);
+    expect(find.text('What should be researched?'), findsOne);
+    await _screenshot(tester, 'research-ready');
+    unawaited(state.send('cats or dogs'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    await tester.tap(find.text('This reply'));
+    await _waitFor(tester, find.textContaining('Cats win', findRichText: true));
+    await _hold(tester);
+    expect(state.isBusy, isFalse);
+    expect(state.researchNext, isFalse);
+    expect(find.text('Research: Plan'), findsOne);
+    expect(find.text('Research 1 of 2: Are cats calm?'), findsOne);
+    expect(find.text('Research 2 of 2: Are dogs loud?'), findsOne);
+    expect(find.text('Research: Report'), findsNothing);
+    expect(find.text('1 source'), findsOne);
+    expect(
+      find.textContaining('You said: found cats', findRichText: true),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'research');
+    await tester.tap(find.text('Research 1 of 2: Are cats calm?'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(
+      find.textContaining('You said: found cats', findRichText: true),
+      findsOne,
+    );
+    await _screenshot(tester, 'research-step');
+
+    // Stopped in the middle, it goes on from there.
+    state
+      ..newChat()
+      ..setResearch(true);
+    unawaited(state.send('birds or fish'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    state.stop();
+    await _waitFor(tester, find.byTooltip('Try again'));
+    expect(state.isBusy, isFalse);
+    expect(state.stoppedInSteps, isTrue);
+    await tester.tap(find.byTooltip('Try again'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    await tester.tap(find.text('This reply'));
+    await _waitFor(tester, find.textContaining('Cats win', findRichText: true));
+    await _hold(tester);
+    expect(find.text('Research: Plan'), findsOne);
+    expect(find.text('Research 2 of 2: Are dogs loud?'), findsOne);
+
+    // A scheduled task runs beside the open chat.
+    final open = state.current;
+    if (!isDesktop) {
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await _waitFor(tester, find.text('Scheduled tasks'));
+    }
+    await tester.tap(find.text('Scheduled tasks'));
+    await _waitFor(tester, find.text('New task'));
+    await tester.tap(find.text('New task'));
+    await _waitFor(tester, find.text('Run now'));
+    await tester.enterText(find.byType(EditableText).last, 'Morning news');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.bySemanticsLabel('Sunday'));
+    await _hold(tester);
+    await _screenshot(tester, 'task');
+    await tester.scrollUntilVisible(
+      find.text('Save'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Save'));
+    // Only in the list, unlike the name. Some systems show 07:00.
+    await _waitFor(
+      tester,
+      find.textContaining(RegExp('Mon, Tue, Wed, Thu, Fri, Sat at 0?7:00')),
+    );
+    await _screenshot(tester, 'tasks');
+    // As if its time had come while the app was closed.
+    final task = state.tasks.single;
+    unawaited(
+      AppScope.schedulerOf(tester.element(find.text('New task'))).runNow(task),
+    );
+    await _waitFor(tester, find.text('Your scheduled task is ready'));
+    expect(state.current, same(open));
+    expect(
+      '${requests.last['messages']}',
+      contains('This is a scheduled task.'),
+    );
+    // Its tools are set to ask, and nobody could answer.
+    expect(requests.last['tools'], isNull);
+    await tester.tap(find.text('Open'));
+    await _waitFor(
+      tester,
+      find.textContaining('You said: Morning news', findRichText: true),
+    );
+    expect(state.current!.title, startsWith('Morning news · '));
+    await _screenshot(tester, 'task-result');
+    await state.deleteTask(task.id);
+
+    // A tool that changes something asks each time, whatever was chosen.
+    final toolbox = state.toolServers.single;
+    final [delete, lookUp] = toolbox.tools;
+    await state.setToolAccess(toolbox.id, ToolAccess.off, lookUp);
+    await state.setToolAccess(toolbox.id, ToolAccess.always, delete);
+    state.newChat();
+    unawaited(state.send('use the tool'));
+    for (var i = 0; i < 2; i++) {
+      await _waitFor(tester, find.text('Allow Delete page?'));
+      expect(find.text('This reply'), findsNothing);
+      if (i == 0) await _screenshot(tester, 'change');
+      await tester.tap(find.text('Allow once'));
+      await _hold(tester, const Duration(milliseconds: 300));
+    }
+    await _waitFor(tester, find.text('Used Delete page · 2 times'));
+    await state.setToolAccess(toolbox.id, ToolAccess.off, delete);
+    await state.setToolAccess(toolbox.id, ToolAccess.ask, lookUp);
+
     // A model that never stops asking for tools still has to answer.
     state.newChat();
     unawaited(state.send('never stop'));
@@ -245,14 +368,23 @@ void main() {
     expect(find.textContaining('tool_call>', findRichText: true), findsNothing);
     expect(state.isBusy, isFalse);
 
-    // Models sometimes forget the code block around a chart.
+    // Models sometimes forget the code block around a chart, or a word in it.
     state.newChat();
     await state.send(
-      '\n\nchart: {"type":"bar","title":"Phones","unit":"SGD","labels":'
-      '["A","B"],"series":[{"name":"Price","values":[438,498]}]}\n\nDone.',
+      '\n\nchart: {"type":"bar","title":"Rating","unit":"/5","labels":'
+      '["Twelve Data","Finnhub","Massive"],"series":['
+      '{"name":"Quality":[4.5,3.5,4.5]},{"name":"Value":[4.5,4,3]}]}\n\nDone.',
     );
     await _hold(tester);
     expect(find.byType(DataCard), findsOne);
+    expect(tester.takeException(), isNull);
+
+    // One that can't be drawn shows no data until it is tapped.
+    state.newChat();
+    await state.send('A\n\n```chart\n{"type":"bar","title":"Lost"}\n```');
+    await _hold(tester, const Duration(seconds: 2));
+    expect(find.textContaining('made a mistake in this chart'), findsOne);
+    expect(find.byType(CodeBlock), findsNothing);
     expect(tester.takeException(), isNull);
 
     // A list of sources that the model wrote belongs in the closed box.
@@ -360,6 +492,70 @@ void main() {
     state.newChat();
     expect(state.preset, isNull, reason: 'a preset stays in its chat');
 
+    // A step can ask, and goes on with the answer.
+    await state.savePreset(
+      const Preset(
+        id: 'buy',
+        name: 'Buy well',
+        steps: [
+          PresetStep(title: 'Needs', prompt: 'Ask first.'),
+          PresetStep(title: 'Advice', prompt: 'Recommend one.'),
+        ],
+      ),
+    );
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('Blog writer, Buy well'), findsOne);
+    await _screenshot(tester, 'welcome-presets');
+    await tester.tap(find.text('Use a preset'));
+    await _waitFor(tester, find.text('No preset'));
+    await tester.tap(find.text('Buy well'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.preset?.id, 'buy');
+    await tester.tap(find.byTooltip('Use no preset'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.preset, isNull);
+    state.usePreset(state.presets.firstWhere((p) => p.id == 'buy'));
+    await _hold(tester, const Duration(seconds: 2));
+    await state.send('a phone');
+    await _hold(tester);
+    expect(find.byType(QuestionCard), findsOne);
+    expect(find.text('Type your answer'), findsOne);
+    expect(find.textContaining('Step 2 of 2'), findsNothing);
+    expect(state.isBusy, isFalse);
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'question');
+    await tester.tap(find.text('Best condition'));
+    await _waitFor(tester, find.text('Step 2 of 2: Advice'));
+    await _hold(tester);
+    expect(find.byType(QuestionCard), findsNothing);
+    expect(state.isBusy, isFalse);
+    await tester.drag(
+      find.byWidgetPredicate((w) => w is ListView && w.reverse),
+      const Offset(0, 300),
+    );
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('What matters most to you?'), findsOne);
+    expect(
+      '${requests[requests.length - 2]['messages']}',
+      contains('Best condition\n\nThis answers your question.'),
+    );
+
+    // The same in a chat, with an answer of one's own.
+    state.newChat();
+    await state.send('Ask first.');
+    await _hold(tester);
+    await tester.tap(find.text('Type something else…'));
+    await _hold(tester, const Duration(seconds: 1));
+    tester.testTextInput.enterText('A small one');
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Send'));
+    await _waitFor(
+      tester,
+      find.textContaining('You said: A small one', findRichText: true),
+    );
+    expect(find.byType(QuestionCard), findsNothing);
+    state.newChat();
+
     // The model works from a summary once the chat is compacted.
     String given() => [
       for (final m in requests.last['messages']! as List)
@@ -372,6 +568,10 @@ void main() {
     await _screenshot(tester, 'context');
     await tester.tap(find.text('Compact now'));
     await _waitFor(tester, find.textContaining('Compacted:'));
+    // It is shown a moment before it is saved.
+    while (state.isBusy) {
+      await _hold(tester, const Duration(milliseconds: 100));
+    }
     expect(given(), contains('Miso'));
     expect(given(), contains('Summarize this chat'));
     await state.send('hello again');
@@ -641,6 +841,12 @@ Future<HttpServer> _startServer(
             'tools/list' => {
               'tools': [
                 {
+                  'name': 'delete_page',
+                  'title': 'Delete page',
+                  'inputSchema': {'type': 'object'},
+                  'annotations': {'destructiveHint': true},
+                },
+                {
                   'name': 'look_up',
                   'title': 'Look up',
                   'description': 'Finds facts about a subject.',
@@ -688,6 +894,8 @@ Future<HttpServer> _startServer(
       final wantsTool =
           tools != null &&
           (neverStops ||
+              '$text'.contains('Find out:') &&
+                  (messages.last as Map)['role'] != 'tool' ||
               messages.any((m) => (m as Map)['content'] == 'use the tool') &&
                   messages.where((m) => (m as Map)['role'] == 'tool').length <
                       2);
@@ -712,6 +920,19 @@ Future<HttpServer> _startServer(
               'content':
                   'Let me look.<tool_call>\n<function=look_up>\n'
                   '</function>\n</tool_call>',
+            }
+          else if ('$text'.contains('Plan the research'))
+            {'content': '1. Are cats calm?\n2. Are dogs loud?'}
+          else if ('$text'.contains('Find out:'))
+            {'content': 'Found out: yes (https://cats.example/page).'}
+          else if ('$text'.contains('Write the report'))
+            {'content': '**Cats win.** They are calmer.'}
+          else if ('$text'.contains('Ask first.'))
+            {
+              'content':
+                  'One thing first.\n\n```question\n'
+                  '{"question":"What matters most to you?","options":'
+                  '["Lowest price","Best condition","Longest warranty"]}\n```',
             }
           else if ('$text'.startsWith('Write a preset'))
             {

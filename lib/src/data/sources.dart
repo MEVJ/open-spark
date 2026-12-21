@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../api/thinking.dart';
 import 'models.dart';
+import 'question.dart';
 
 /// A web page that a tool gave the model.
 class Source {
@@ -79,16 +80,37 @@ final _listItem = RegExp(r'^\s*(?:[-*+•|]|\d+[.)]|\[\d+\])');
 
 final _rule = RegExp(r'^\s*(?:[-*_] ?){3,}\s*$');
 
-/// The answer without lists of sources.
+/// The answer without lists of sources and questions to the person.
 ({String answer, String listed}) answerOf(Message message) => splitSources(
-  splitThinking(message.text).answer,
+  splitQuestion(splitThinking(message.text).answer).answer,
   textToo: message.tools.isNotEmpty,
 );
 
 /// The web pages behind a reply. Pages that the reply links to come first.
 /// Tools answer in many ways: JSON with addresses, or text where an address has
 /// its own line and the first line of the paragraph is the title.
-List<Source> sourcesOf(Message message, {int max = 12}) {
+///
+/// For a report, [behind] holds the research. Only what it used counts then.
+List<Source> sourcesOf(Message message, {List<Message>? behind, int max = 12}) {
+  if (behind != null) {
+    final used = <String, Source>{}, seen = <String, Source>{};
+    for (final m in behind) {
+      if (m.isUser) continue;
+      final pages = sourcesOf(m, max: 100);
+      final text = splitThinking(m.text).answer.toLowerCase();
+      final cited = pages.where((s) => _names(text, s.url)).toList();
+      final sites = {for (final s in cited) s.site};
+      for (final s in pages) {
+        seen.putIfAbsent(_key(s.url), () => s);
+        // Some findings only name the site.
+        if (cited.contains(s) ||
+            !sites.contains(s.site) && _names(text, Uri(host: s.url.host))) {
+          used.putIfAbsent(_key(s.url), () => s);
+        }
+      }
+    }
+    return (used.isEmpty ? seen : used).values.take(40).toList();
+  }
   final found = <String, Source>{};
   void add(String address, String title) {
     final url = _parse(address);
@@ -148,6 +170,15 @@ List<Source> sourcesOf(Message message, {int max = 12}) {
     for (final MapEntry(:key, :value) in found.entries)
       if (!cited.contains(key)) value,
   ].take(max).toList();
+}
+
+/// Whether [text] has this address. Models often leave out the `https://`.
+bool _names(String text, Uri url) {
+  final host = url.host.replaceFirst(RegExp(r'^www\.'), '');
+  final path = url.path.replaceFirst(RegExp(r'/$'), '');
+  return RegExp(
+    '(?<![a-z0-9-])${RegExp.escape('$host$path'.toLowerCase())}(?![a-z0-9_-])',
+  ).hasMatch(text);
 }
 
 void _walk(Object? json, void Function(String url, String title) add) {

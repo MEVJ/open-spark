@@ -58,6 +58,10 @@ Anyone with the file and the password can read it.
 While a reply is running, Android shows a notification. It is made on your phone,
 without any push service, and never contains text from your chats.
 
+Scheduled tasks connect to your servers at the times you chose, on Android also
+while the app is closed. They use only tools set to **Always**, and those you
+allowed for that task.
+
 With **App lock** on, your device checks your face, fingerprint or code. The app
 only learns whether that worked. App lock hides the app's screen and doesn't
 encrypt the chats.

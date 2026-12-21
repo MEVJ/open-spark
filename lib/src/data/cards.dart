@@ -13,25 +13,129 @@ sealed class CardData {
         code.length > 60000) {
       return null;
     }
-    try {
-      final json = jsonDecode(code);
-      if (json is! Map) return null;
-      return kind == 'weather'
-          ? WeatherData._parse(json)
-          : ChartData._parse(json);
-    } on FormatException {
-      return null;
+    final isMeant = kind == 'chart' || kind == 'weather';
+    final json = _decode(code) ?? (isMeant ? _decode(_repair(code)) : null);
+    if (json is! Map) return null;
+    return kind == 'weather'
+        ? WeatherData._parse(json)
+        : ChartData._parse(json, isMeant: isMeant);
+  }
+
+  /// Reads a block that may hold several objects, one after another or in a
+  /// list. Empty unless all of them can be drawn.
+  static List<CardData> parseAll(String language, String code) {
+    if (_decode(code) is Map) return [?parse(language, code)];
+    var text = code.trim();
+    if (text.startsWith('[')) text = text.substring(1).trimLeft();
+    final cards = <CardData>[];
+    while (text.startsWith('{')) {
+      final end = _endOfObject(text, 0) ?? text.length;
+      final card = parse(language, text.substring(0, end));
+      if (card == null) return const [];
+      cards.add(card);
+      text = text.substring(end).replaceFirst(RegExp(r'^[\s,;\]]+'), '');
     }
+    return cards;
   }
 }
 
+Object? _decode(String text) {
+  try {
+    return jsonDecode(text);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Mends what models get wrong in JSON: brackets that are missing or too many,
+/// commas before a bracket, comments, bare numbers with a currency, and
+/// `"name":"Price":[1,2]` without the word "values".
+String _repair(String code) {
+  final text = code.replaceAllMapped(
+    RegExp(r'("(?:name|label)"\s*:\s*"(?:[^"\\]|\\.)*")\s*:\s*(?=\[)'),
+    (m) => '${m[1]},"values":',
+  );
+  final out = StringBuffer();
+  final open = <String>[];
+  final bare = StringBuffer();
+  void flush() {
+    out.write(
+      bare
+          .toString()
+          .replaceAll(RegExp(r'//[^\n]*|/\*[\s\S]*?\*/'), '')
+          .replaceAllMapped(
+            RegExp(r'[^\s,:]*\d[^\s,:]*'),
+            (m) => '${_number(m[0]) ?? 'null'}',
+          )
+          .replaceAll(RegExp(r'\b(?:NaN|None|undefined|N/A)\b'), 'null'),
+    );
+    bare.clear();
+  }
+
+  void dropComma() {
+    final before = out.toString().trimRight();
+    if (!before.endsWith(',')) return;
+    out
+      ..clear()
+      ..write(before.substring(0, before.length - 1));
+  }
+
+  for (var i = 0; i < text.length; i++) {
+    final c = text[i];
+    switch (c) {
+      case '"':
+        flush();
+        final end = _endOfString(text, i);
+        out.write(text.substring(i, end).replaceAll('\n', ' '));
+        i = end - 1;
+      case '{' || '[':
+        flush();
+        out.write(c);
+        open.add(c == '{' ? '}' : ']');
+      case '}' || ']':
+        flush();
+        dropComma();
+        // One that was never opened is too many.
+        if (!open.contains(c)) continue;
+        while (open.last != c) {
+          out.write(open.removeLast());
+        }
+        out.write(open.removeLast());
+        if (open.isEmpty) return out.toString();
+      default:
+        bare.write(c);
+    }
+  }
+  flush();
+  dropComma();
+  out.writeAll(open.reversed);
+  return out.toString();
+}
+
+int _endOfString(String text, int start) {
+  for (var i = start + 1; i < text.length; i++) {
+    if (text[i] == r'\') {
+      i++;
+    } else if (text[i] == '"') {
+      return i + 1;
+    }
+  }
+  return text.length;
+}
+
+/// Also reads '\$1,299/mo', '8 credits' and '1.2M'.
 double? _number(Object? value) {
-  final n = value is num
-      ? value.toDouble()
-      : value is String
-      ? double.tryParse(value.replaceAll(',', ''))
-      : null;
-  return n != null && n.isFinite ? n : null;
+  if (value is Map) return _number(value['value'] ?? value['y']);
+  if (value is num) return value.isFinite ? value.toDouble() : null;
+  if (value is! String) return null;
+  final match = RegExp(
+    r'^[^\d\w-]*(?:[A-Z]{1,3}\$? ?)?(-?)[^\d\w]*(\d[\d,]*(?:\.\d+)?|\.\d+)(?:([kKMB])\b)?',
+  ).firstMatch(value.trim());
+  if (match == null) return null;
+  final n = double.tryParse(match[2]!.replaceAll(',', ''));
+  if (n == null) return null;
+  const units = {'k': 1e3, 'K': 1e3, 'M': 1e6, 'B': 1e9};
+  return (match[1]!.isEmpty ? n : -n) * (units[match[3]] ?? 1);
 }
 
 String _text(Object? value, [int max = 80]) {
@@ -70,17 +174,98 @@ class ChartData extends CardData {
   final List<String> labels;
   final List<ChartSeries> series;
 
-  static ChartData? _parse(Map json) {
-    final type = _text(json['type']).toLowerCase();
+  /// [isMeant] if the model said that this is a chart, so that an unusual form
+  /// is no reason to doubt it.
+  static ChartData? _parse(Map json, {bool isMeant = false}) {
+    var type = _text(json['type']).toLowerCase();
     const lines = {'line', 'area'};
     const shares = {'pie', 'doughnut', 'donut'};
     const bars = {'bar', 'column', 'horizontalbar'};
-    if (![...lines, ...shares, ...bars].contains(type)) return null;
+    if (![...lines, ...shares, ...bars].contains(type)) {
+      if (!isMeant) return null;
+      type = type.contains('line') || type.contains('area')
+          ? 'line'
+          : type.contains('pie') || type.contains('nut')
+          ? 'pie'
+          : 'bar';
+    }
 
     // Chart.js keeps these one level deeper, under other names.
     final data = json['data'] is Map ? json['data'] as Map : json;
-    final rawLabels = data['labels'] ?? data['x'] ?? data['categories'];
-    final rawSeries = data['series'] ?? data['datasets'];
+    var rawLabels = data['labels'] ?? data['x'] ?? data['categories'];
+    var rawSeries = data['series'] ?? data['datasets'];
+    if (isMeant) {
+      rawSeries ??= data['values'] ?? data['data'];
+      // {"Price": [1, 2]}
+      if (rawSeries is List) {
+        rawSeries = [
+          for (final s in rawSeries)
+            if (s case final Map m
+                when m.length == 1 &&
+                    m.values.single is List &&
+                    !const {'values', 'data'}.contains(m.keys.single))
+              {'name': m.keys.single, 'values': m.values.single}
+            else
+              s,
+        ];
+      } else if (rawSeries is Map) {
+        rawSeries = [
+          for (final MapEntry(:key, :value) in rawSeries.entries)
+            {'name': key, 'values': value},
+        ];
+      }
+      // One list of numbers, or of points with their own labels.
+      if (rawSeries is List &&
+          rawSeries.isNotEmpty &&
+          !rawSeries.any(
+            (s) => s is Map && (s['values'] ?? s['data']) is List,
+          )) {
+        rawLabels ??= [
+          for (final p in rawSeries)
+            p is Map ? p['label'] ?? p['name'] ?? p['x'] ?? '' : '',
+        ];
+        rawSeries = [
+          {'name': '', 'values': rawSeries},
+        ];
+      }
+      // A series for each thing, with a single number.
+      if (rawSeries is List &&
+          rawSeries.length > maxSeries &&
+          rawLabels is List &&
+          rawLabels.length <= maxSeries &&
+          rawSeries.every(
+            (s) => s is Map && (s['name'] ?? s['label']) != null,
+          )) {
+        final things = rawSeries.cast<Map>();
+        final names = rawLabels;
+        rawLabels = [for (final t in things) t['name'] ?? t['label']];
+        rawSeries = [
+          for (var i = 0; i < names.length; i++)
+            {
+              'name': names[i],
+              'values': [
+                for (final t in things)
+                  if (t['values'] ?? t['data'] case final List v
+                      when i < v.length)
+                    v[i]
+                  else
+                    null,
+              ],
+            },
+        ];
+      }
+      // Numbers without a label are still worth showing.
+      if (rawLabels is List && rawSeries is List) {
+        final most = rawSeries.fold(rawLabels.length, (most, s) {
+          final v = s is Map ? s['values'] ?? s['data'] : null;
+          return v is List && v.length > most ? v.length : most;
+        });
+        rawLabels = [
+          ...rawLabels,
+          for (var i = rawLabels.length; i < most; i++) '',
+        ];
+      }
+    }
     if (rawLabels is! List ||
         rawLabels.isEmpty ||
         rawLabels.length > 1000 ||

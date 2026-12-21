@@ -22,6 +22,10 @@ class Handler(BaseHTTPRequestHandler):
         if not re.fullmatch(r'[a-z-]+', name):
             self.send_error(400)
             return
+        # Otherwise Android's question about notifications covers the app.
+        subprocess.run(['adb', 'shell', 'pm', 'grant',
+                        'io.github.mevj.openspark',
+                        'android.permission.POST_NOTIFICATIONS'], check=True)
         png = subprocess.run(['adb', 'exec-out', 'screencap', '-p'],
                              capture_output=True, check=True).stdout
         (folder / f'{name}.png').write_bytes(png)

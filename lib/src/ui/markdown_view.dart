@@ -68,8 +68,12 @@ class MarkdownView extends StatelessWidget {
         imageBuilder: (context, url, width, height) => _BlockedImage(url),
         codeBuilder: (context, language, code, closed) {
           if (closed) {
-            if (CardData.parse(language, code) case final card?) {
-              return DataCard(card);
+            final cards = CardData.parseAll(language, code);
+            if (cards.isNotEmpty) {
+              return Column(children: [for (final c in cards) DataCard(c)]);
+            }
+            if (const {'chart', 'weather'}.contains(language.trim())) {
+              return UnreadableCard(language.trim(), code);
             }
           } else if (const {'chart', 'weather'}.contains(language.trim())) {
             return const Padding(
@@ -100,6 +104,56 @@ class _BlockedImage extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     ),
   );
+}
+
+/// Stands for a chart that the model got wrong. Its data shows when tapped.
+class UnreadableCard extends StatefulWidget {
+  const UnreadableCard(this.kind, this.code, {super.key});
+
+  final String kind;
+  final String code;
+
+  @override
+  State<UnreadableCard> createState() => _UnreadableCardState();
+}
+
+class _UnreadableCardState extends State<UnreadableCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              spacing: 10,
+              children: [
+                Icon(Icons.bar_chart_rounded, size: 18, color: grey),
+                Expanded(
+                  child: Text(
+                    'The model made a mistake in this ${widget.kind}',
+                    style: TextStyle(fontSize: 14, color: grey),
+                  ),
+                ),
+                Icon(
+                  _open ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                  color: grey,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open) CodeBlock(language: widget.kind, code: widget.code),
+      ],
+    );
+  }
 }
 
 class CodeBlock extends StatelessWidget {

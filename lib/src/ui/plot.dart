@@ -4,25 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
 
-/// In this order, neighbours can also be told apart with colour blindness, on
-/// the cards' background.
+/// Flat colours that start with the app's own. In this order, neighbours can
+/// also be told apart with colour blindness, on the cards' background.
 List<Color> seriesColors(Brightness brightness) =>
     brightness == Brightness.light
     ? const [
-        Color(0xFF257DE0),
-        Color(0xFFF47230),
-        Color(0xFF00B894),
-        Color(0xFFF2A600),
-        Color(0xFFEE7FAC),
-        Color(0xFF008A17),
+        Color(0xFF01907E),
+        Color(0xFFD46A34),
+        Color(0xFF3463A6),
+        Color(0xFFBB8A1B),
+        Color(0xFF954886),
+        Color(0xFF57914A),
       ]
     : const [
-        Color(0xFF338CED),
-        Color(0xFFE76624),
-        Color(0xFF00A888),
-        Color(0xFFD28E05),
-        Color(0xFFE24D8B),
-        Color(0xFF0AAC23),
+        Color(0xFF38B2A2),
+        Color(0xFFCA653C),
+        Color(0xFF5181C7),
+        Color(0xFFBE9436),
+        Color(0xFFAA5995),
+        Color(0xFF5C9B56),
       ];
 
 /// Lines or grouped columns on one axis. Touch or point at it to choose a value.

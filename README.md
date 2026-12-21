@@ -77,7 +77,17 @@ The pictures follow the light or dark theme of your GitHub page. The
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/permission-dark.webp"><img src="docs/phone/permission-light.webp" width="250" alt="You decide what is sent"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/sources-dark.webp"><img src="docs/phone/sources-light.webp" width="250" alt="Sources you can check"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tools-dark.webp"><img src="docs/phone/tools-light.webp" width="250" alt="Permission for each tool"></picture> |
 
-### 7. Keep it yours
+### 7. Give it bigger questions
+
+| Research with a report | It asks when it needs to know |
+|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/research-dark.webp"><img src="docs/phone/research-light.webp" width="250" alt="Research with a report"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/question-dark.webp"><img src="docs/phone/question-light.webp" width="250" alt="It asks when it needs to know"></picture> |
+
+| Tasks at a time of day | Choose what each may use | Changes always ask |
+|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tasks-dark.webp"><img src="docs/phone/tasks-light.webp" width="250" alt="Tasks at a time of day"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/task-dark.webp"><img src="docs/phone/task-light.webp" width="250" alt="Choose what each may use"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/change-dark.webp"><img src="docs/phone/change-light.webp" width="250" alt="Changes always ask"></picture> |
+
+### 8. Keep it yours
 
 | Privacy and app lock | Encrypted backup | Usage |
 |:---:|:---:|:---:|
@@ -96,6 +106,8 @@ The pictures follow the light or dark theme of your GitHub page. The
   model sums up the older part by itself, or whenever you choose **Compact now**.
   You still see the whole chat. Some servers don't tell how much fits, so compact
   there yourself
+- When the model needs to know something, it asks with buttons. The last one lets
+  you type something else, or let the model decide. Works with any model
 - Answers come first: thinking, tool calls and web sources stay in boxes that open
   when you tap them
 - Share a chat as Markdown, and on Android share text, photos and files from
@@ -119,8 +131,28 @@ The pictures follow the light or dark theme of your GitHub page. The
   applies only to the chat you choose it in. Describe
   what you want and your model writes the preset, or write it yourself
 - Presets can have steps, such as plan, draft and check, which run one after
-  another with your next message, once in each chat. If the connection drops,
-  continue from the step that failed
+  another with your next message, once in each chat. A step can ask you a question
+  and goes on with your answer. If the connection drops, continue from the step
+  that failed
+
+**Research**
+- Tap **+** and **Research**, then ask a bigger question. Your model plans up to six
+  questions, searches for each with the tools you connected, and writes a
+  report with its sources
+- Each step waits in a closed box, so the report stands out. After a break, it
+  goes on from the step it had reached
+- Works with any connected tool that can search. It takes a few minutes, and you
+  can put the phone away meanwhile
+
+**Scheduled tasks**
+- Give your model something to do at a time of day, such as a news summary every
+  morning. It can use a preset, tools you allow for it, or research
+- The result is a new chat, with a notification on Android. It never says what the
+  task was
+- On Android, tasks also run while the app is closed, if the phone can reach your
+  server then. Allow exact times to start on the minute
+- On iPhones and computers, tasks run while the app is open. Everywhere, a missed
+  one runs when you open the app
 
 **Projects**
 - Group chats that share instructions and files
@@ -135,6 +167,9 @@ The pictures follow the light or dark theme of your GitHub page. The
   have a web address. Enter the address and the app finds the tools
 - Every tool is off at first. Set each one to **Ask first** or **Always**. When
   asked, you see in plain words what would be sent, and to whom
+- Tools that can change something, such as sending or deleting, are marked. They
+  ask every time, and scheduled tasks never use them. This goes by what the tool's
+  server says about it
 - A calculator and the date and time, which run on your device
 
 **Files**

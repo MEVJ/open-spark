@@ -26,25 +26,13 @@ class Background(private val activity: Activity, messenger: BinaryMessenger) {
     private val notifications = NotificationManagerCompat.from(activity)
 
     init {
-        notifications.createNotificationChannelsCompat(
-            listOf(
-                NotificationChannelCompat
-                    .Builder(RUNNING, NotificationManagerCompat.IMPORTANCE_LOW)
-                    .setName("Running replies")
-                    .setShowBadge(false)
-                    .build(),
-                NotificationChannelCompat
-                    .Builder(ALERTS, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Finished replies and questions")
-                    .build(),
-            ),
-        )
+        createChannels(activity)
         ReplyService.onStop = { channel.invokeMethod("stop", null) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> start(call.arguments as String)
                 "end" -> end()
-                "alert" -> alert(call.arguments as String)
+                "alert" -> alert(activity, call.arguments as String)
                 "seen" -> notifications.cancel(ALERT_ID)
                 "ask" -> ask()
             }
@@ -64,14 +52,6 @@ class Background(private val activity: Activity, messenger: BinaryMessenger) {
 
     private fun end() {
         activity.stopService(Intent(activity, ReplyService::class.java))
-    }
-
-    @SuppressLint("MissingPermission") // Without permission Android shows nothing.
-    private fun alert(text: String) {
-        notifications.notify(
-            ALERT_ID,
-            builder(activity, ALERTS, text).setAutoCancel(true).build(),
-        )
     }
 
     /** Asks once. Replies go on without permission too, but nothing shows it. */
@@ -101,22 +81,59 @@ class Background(private val activity: Activity, messenger: BinaryMessenger) {
     companion object {
         const val PERMISSION_REQUEST = 4103
         const val RUNNING = "running"
+        const val CHAT = "chat"
         private const val ALERTS = "alerts"
         private const val ALERT_ID = 2
 
+        fun createChannels(context: Context) =
+            NotificationManagerCompat.from(context).createNotificationChannelsCompat(
+                listOf(
+                    NotificationChannelCompat
+                        .Builder(RUNNING, NotificationManagerCompat.IMPORTANCE_LOW)
+                        .setName("Running replies")
+                        .setShowBadge(false)
+                        .build(),
+                    NotificationChannelCompat
+                        .Builder(ALERTS, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                        .setName("Finished replies and questions")
+                        .build(),
+                ),
+            )
+
+        /** A tap opens [chat], or the app as it was. */
+        @SuppressLint("MissingPermission") // Without permission Android shows nothing.
+        fun alert(context: Context, text: String, chat: String? = null) {
+            createChannels(context)
+            NotificationManagerCompat.from(context).notify(
+                ALERT_ID,
+                builder(context, ALERTS, text, chat).setAutoCancel(true).build(),
+            )
+        }
+
         /** The text never holds anything from a chat, as it can show on the lock screen. */
-        fun builder(context: Context, channel: String, text: String): NotificationCompat.Builder {
+        fun builder(
+            context: Context,
+            channel: String,
+            text: String,
+            chat: String? = null,
+        ): NotificationCompat.Builder {
             val open = Intent(context, MainActivity::class.java)
                 .setAction(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(CHAT, chat)
             return NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(context.getColor(R.color.icon_background))
                 .setContentTitle(text)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(
-                    PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE),
+                    PendingIntent.getActivity(
+                        context,
+                        if (chat == null) 0 else 1,
+                        open,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
                 )
         }
     }

@@ -14,6 +14,66 @@ void showPresetSheet(BuildContext context) => showModalBottomSheet<void>(
   builder: (_) => const _PresetSheet(),
 );
 
+Text? _summary(Preset preset) =>
+    preset.instructions.isEmpty && preset.steps.isEmpty
+    ? null
+    : Text(
+        [
+          if (preset.steps.length case final n when n > 0)
+            n == 1 ? '1 step' : '$n steps',
+          if (preset.instructions.isNotEmpty) preset.instructions,
+        ].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+
+/// One line for all presets, however many there are.
+class PresetTile extends StatelessWidget {
+  const PresetTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final chosen = state.preset;
+    if (chosen != null) {
+      return ListTile(
+        tileColor: colors.primaryContainer,
+        textColor: colors.onPrimaryContainer,
+        iconColor: colors.onPrimaryContainer,
+        leading: const Icon(Icons.tune),
+        title: Text(chosen.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: _summary(chosen),
+        trailing: IconButton(
+          tooltip: 'Use no preset',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => state.usePreset(null),
+        ),
+        onTap: () => showPresetSheet(context),
+      );
+    }
+    final hasSome = state.presets.isNotEmpty;
+    return ListTile(
+      leading: const Icon(Icons.tune),
+      title: Text(hasSome ? 'Use a preset' : 'Create a preset'),
+      subtitle: Text(
+        hasSome
+            ? state.presets.map((p) => p.name).join(', ')
+            : 'Say what you want, and your model writes it',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: hasSome ? const Icon(Icons.chevron_right_rounded) : null,
+      onTap: () => hasSome
+          ? showPresetSheet(context)
+          : Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const PresetPage()),
+            ),
+    );
+  }
+}
+
 class _PresetSheet extends StatelessWidget {
   const _PresetSheet();
 
@@ -50,18 +110,7 @@ class _PresetSheet extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.tune),
                 title: Text(preset.name),
-                subtitle: preset.instructions.isEmpty && preset.steps.isEmpty
-                    ? null
-                    : Text(
-                        [
-                          if (preset.steps.length case final n when n > 0)
-                            n == 1 ? '1 step' : '$n steps',
-                          if (preset.instructions.isNotEmpty)
-                            preset.instructions,
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                subtitle: _summary(preset),
                 selected: preset.id == state.preset?.id,
                 trailing: IconButton(
                   tooltip: 'Edit preset',

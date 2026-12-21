@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:open_spark/src/api/model_card.dart';
 import 'package:open_spark/src/data/database.dart';
 import 'package:open_spark/src/data/models.dart';
+import 'package:open_spark/src/data/schedule.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
 
@@ -50,6 +51,21 @@ void main() {
     expect(await db.messages('old'), isEmpty);
     expect(await db.messages('new'), hasLength(1));
     expect((await db.usage()).single.replies, 1);
+  });
+
+  test('gives each time of a task to only one run', () async {
+    final seven = DateTime(2026, 12, 19, 7);
+    expect(await db.claimTask('a', seven), isFalse, reason: 'deleted');
+    await db.putTaskRun(
+      'a',
+      TaskRun(handled: seven.subtract(const Duration(days: 1)), error: 'Off'),
+    );
+    final claims = [for (var i = 0; i < 3; i++) db.claimTask('a', seven)];
+    expect(await Future.wait(claims), [true, false, false]);
+    final run = await db.taskRun('a');
+    expect((run!.handled, run.error), (seven, null));
+    await db.deleteTaskRun('a');
+    expect(await db.taskRun('a'), isNull);
   });
 
   test('keeps pinned chats, also after an update from version 1', () async {

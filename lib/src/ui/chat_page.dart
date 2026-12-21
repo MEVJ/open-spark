@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../api/model_card.dart';
 import '../data/attachments.dart';
 import '../data/models.dart';
+import '../data/question.dart';
+import '../data/research.dart';
 import '../data/shared.dart';
 import '../data/voice.dart';
 import '../platform.dart';
@@ -133,25 +135,32 @@ class _ChatPageState extends State<ChatPage> {
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-          child: Row(
-            spacing: 10,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
             children: [
-              if (!isDesktop)
-                option(
-                  'Camera',
-                  Icons.photo_camera_outlined,
-                  () => _attach(takePhoto, isPhoto: true),
-                ),
-              option(
-                'Photos',
-                Icons.photo_outlined,
-                () => _attach(pickPhotos, isPhoto: true),
+              Row(
+                spacing: 10,
+                children: [
+                  if (!isDesktop)
+                    option(
+                      'Camera',
+                      Icons.photo_camera_outlined,
+                      () => _attach(takePhoto, isPhoto: true),
+                    ),
+                  option(
+                    'Photos',
+                    Icons.photo_outlined,
+                    () => _attach(pickPhotos, isPhoto: true),
+                  ),
+                  option(
+                    'Files',
+                    Icons.description_outlined,
+                    () => _attach(pickDocuments),
+                  ),
+                ],
               ),
-              option(
-                'Files',
-                Icons.description_outlined,
-                () => _attach(pickDocuments),
-              ),
+              const Section(children: [ResearchTile()]),
             ],
           ),
         ),
@@ -309,7 +318,30 @@ class _ChatPageState extends State<ChatPage> {
                                   final message =
                                       messages[messages.length - 1 - i];
                                   if (message.step case final step?) {
-                                    return StepMarker(step, message.text);
+                                    return isResearch(step)
+                                        ? const SizedBox.shrink()
+                                        : StepMarker(step, message.text);
+                                  }
+                                  final asked = message.isUser
+                                      ? null
+                                      : researchStepOf(
+                                          messages,
+                                          messages.length - 1 - i,
+                                        );
+                                  // A step that was stopped needs the button
+                                  // to try again.
+                                  if (asked != null &&
+                                      !isResearchReport(asked) &&
+                                      (i > 0 || state.isBusy) &&
+                                      message.error == null &&
+                                      questionOf(message) == null) {
+                                    return ResearchBox(
+                                      asked,
+                                      message,
+                                      key: ObjectKey(message),
+                                      isGenerating:
+                                          i == 0 && state.isGenerating(chat),
+                                    );
                                   }
                                   final view = message.isUser
                                       ? UserMessage(
@@ -323,6 +355,8 @@ class _ChatPageState extends State<ChatPage> {
                                           isGenerating:
                                               i == 0 &&
                                               state.isGenerating(chat),
+                                          onAnswer: _send,
+                                          onType: _focus.requestFocus,
                                         );
                                   final summary = chat?.summary;
                                   if (summary == null ||
@@ -429,7 +463,6 @@ class _Welcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
     return Align(
       alignment: const Alignment(0, 0.4),
       child: SingleChildScrollView(
@@ -437,7 +470,7 @@ class _Welcome extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              state.preset?.name ?? 'What are you working on?',
+              'What are you working on?',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
@@ -456,23 +489,42 @@ class _Welcome extends StatelessWidget {
                   subtitle: const Text('Charts, receipts, screenshots'),
                   onTap: onPhoto,
                 ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final preset in state.presets.take(6))
-                  ChoiceChip(
-                    label: Text(preset.name),
-                    selected: preset.id == state.preset?.id,
-                    onSelected: (on) => state.usePreset(on ? preset : null),
-                  ),
+                const PresetTile(),
+                if (AppScope.of(context).canResearch) const ResearchTile(),
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Turns the next message into a research.
+class ResearchTile extends StatelessWidget {
+  const ResearchTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final can = state.canResearch;
+    return ListTile(
+      leading: const Icon(Icons.travel_explore_rounded),
+      title: const Text('Research'),
+      subtitle: Text(
+        can
+            ? 'Plans, searches in rounds and writes a report'
+            : 'Needs a web search tool. Connect one in Settings',
+      ),
+      trailing: state.researchNext && can
+          ? const Icon(Icons.check_rounded)
+          : null,
+      enabled: can,
+      onTap: () {
+        state.setResearch(!state.researchNext);
+        // Also closes the menu it was chosen from.
+        if (ModalRoute.of(context) is PopupRoute) Navigator.pop(context);
+      },
     );
   }
 }
@@ -628,6 +680,25 @@ class _Composer extends StatelessWidget {
       ),
     );
 
+    final research = Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+        child: InputChip(
+          avatar: Icon(
+            Icons.travel_explore_rounded,
+            size: 18,
+            color: colors.onPrimaryContainer,
+          ),
+          label: const Text('Research'),
+          labelStyle: TextStyle(color: colors.onPrimaryContainer),
+          backgroundColor: colors.primaryContainer,
+          deleteButtonTooltipMessage: 'No research',
+          onDeleted: () => state.setResearch(false),
+        ),
+      ),
+    );
+
     final suggestions = ListenableBuilder(
       listenable: input,
       builder: (context, _) => input.text.isNotEmpty
@@ -700,8 +771,15 @@ class _Composer extends StatelessWidget {
     );
     final field = ListenableBuilder(
       listenable: voice,
-      builder: (context, _) =>
-          fieldWith(voice.isListening ? 'Listening…' : 'Ask anything'),
+      builder: (context, _) => fieldWith(
+        voice.isListening
+            ? 'Listening…'
+            : state.pendingQuestion != null
+            ? 'Type your answer'
+            : state.researchNext
+            ? 'What should be researched?'
+            : 'Ask anything',
+      ),
     );
 
     final sendStyle = IconButton.styleFrom(
@@ -729,6 +807,7 @@ class _Composer extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (state.researchNext && state.canResearch) research,
                 if (attachments.isNotEmpty || preparing > 0) files,
                 if (!compact) field,
                 Row(

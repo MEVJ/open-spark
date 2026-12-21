@@ -9,6 +9,7 @@ import '../platform.dart';
 import 'app.dart';
 import 'project_page.dart';
 import 'settings_page.dart';
+import 'tasks_page.dart';
 import 'share.dart';
 import 'widgets.dart';
 
@@ -297,6 +298,17 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
             ),
           ),
           const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.schedule_rounded),
+            title: const Text('Scheduled tasks'),
+            onTap: () {
+              _close();
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const TasksPage()),
+              );
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: const Text('Settings'),

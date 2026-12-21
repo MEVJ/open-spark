@@ -7,6 +7,8 @@ import '../api/thinking.dart';
 import '../data/models.dart';
 import '../data/voice.dart';
 import '../data/plain.dart';
+import '../data/question.dart';
+import '../data/research.dart';
 import '../data/sources.dart';
 import '../tools/tools.dart';
 import 'app.dart';
@@ -14,6 +16,7 @@ import 'attachment_view.dart';
 import 'copy_button.dart';
 import 'link.dart';
 import 'markdown_view.dart';
+import 'question_card.dart';
 
 class UserMessage extends StatelessWidget {
   const UserMessage(this.message, {super.key, required this.onEdit});
@@ -161,15 +164,76 @@ class _StepMarkerState extends State<StepMarker> {
   }
 }
 
+/// One step of a research, closed so that the report stands out.
+class ResearchBox extends StatelessWidget {
+  const ResearchBox(
+    this.title,
+    this.message, {
+    super.key,
+    required this.isGenerating,
+  });
+
+  final String title;
+  final Message message;
+  final bool isGenerating;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final answer = splitThinking(message.text).answer;
+    final thinking = [
+      message.reasoning,
+      splitThinking(message.text).thinking,
+    ].where((t) => t.isNotEmpty).join('\n\n').trim();
+    return _GreyBox(
+      icon: Icons.travel_explore_rounded,
+      isActive: isGenerating,
+      title: title,
+      glimpse: !isGenerating
+          ? null
+          : switch (state.activeTool) {
+              final tool? => '$tool…',
+              _ when message.tools.isNotEmpty =>
+                '${message.tools.length} searches and pages so far',
+              _ => 'Thinking…',
+            },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (thinking.isNotEmpty)
+              ThinkingBox(
+                text: thinking,
+                isActive: false,
+                elapsedMs: message.thinkingMs,
+              ),
+            if (message.tools.isNotEmpty) ToolsBox(message.tools),
+            if (answer.isNotEmpty) SelectionArea(child: MarkdownView(answer)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AssistantMessage extends StatelessWidget {
   const AssistantMessage(
     this.message, {
     super.key,
     required this.isLast,
     required this.isGenerating,
+    required this.onAnswer,
+    required this.onType,
   });
 
   final Message message;
+
+  /// Sends the answer to the model's question.
+  final ValueChanged<String> onAnswer;
+
+  /// Lets the person type their own.
+  final VoidCallback onType;
   final bool isLast;
   final bool isGenerating;
 
@@ -180,6 +244,7 @@ class AssistantMessage extends StatelessWidget {
     final parts = splitThinking(message.text);
     final answer = parts.answer;
     final split = answerOf(message);
+    final question = isGenerating ? null : questionOf(message);
     final thinking = [
       message.reasoning,
       parts.thinking,
@@ -229,9 +294,28 @@ class AssistantMessage extends StatelessWidget {
                 ],
               ),
             ),
-          if (answer.isNotEmpty)
+          if (split.answer.isNotEmpty)
             SelectionArea(child: MarkdownView(split.answer)),
-          if (!isGenerating && answer.isNotEmpty) SourcesView(message),
+          if (question != null)
+            if (isLast && !state.isBusy)
+              QuestionCard(question, onAnswer: onAnswer, onType: onType)
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: SelectableText(
+                  question.text,
+                  style: Theme.of(context).textTheme.bodyLarge!
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+          if (!isGenerating && answer.isNotEmpty)
+            SourcesView(
+              message,
+              behind: researchBehind(
+                state.current?.messages ?? const [],
+                message,
+              ),
+            ),
           if (message.error case final error?)
             Container(
               margin: const EdgeInsets.only(top: 8),
@@ -263,8 +347,23 @@ class AssistantMessage extends StatelessWidget {
               child: Row(
                 children: [
                   if (answer.isNotEmpty)
-                    CopyButton(answer, tooltip: 'Copy reply'),
-                  if (answer.isNotEmpty) ReadAloudButton(message, split.answer),
+                    CopyButton(
+                      [
+                        question == null
+                            ? answer
+                            : splitQuestion(answer).answer,
+                        ?question?.plain,
+                      ].where((t) => t.isNotEmpty).join('\n\n'),
+                      tooltip: 'Copy reply',
+                    ),
+                  if (answer.isNotEmpty)
+                    ReadAloudButton(
+                      message,
+                      [
+                        split.answer,
+                        ?question?.plain,
+                      ].where((t) => t.isNotEmpty).join('\n\n'),
+                    ),
                   if (isLast)
                     IconButton(
                       tooltip: 'Try again',
@@ -489,16 +588,19 @@ class _GreyBoxState extends State<_GreyBox> {
 
 /// The web pages behind a reply. Closed at first.
 class SourcesView extends StatefulWidget {
-  const SourcesView(this.message, {super.key});
+  const SourcesView(this.message, {super.key, this.behind});
 
   final Message message;
+
+  /// The research that a report rests on.
+  final List<Message>? behind;
 
   @override
   State<SourcesView> createState() => _SourcesViewState();
 }
 
 class _SourcesViewState extends State<SourcesView> {
-  late final _sources = sourcesOf(widget.message);
+  late final _sources = sourcesOf(widget.message, behind: widget.behind);
 
   /// What the model named without a link.
   late final _listed = answerOf(widget.message).listed;

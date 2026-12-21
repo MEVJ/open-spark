@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
 import '../data/background.dart';
+import '../data/database.dart';
+import '../data/task_scheduler.dart';
 import '../data/voice.dart';
 import 'app_lock.dart';
 import 'chat_page.dart';
@@ -11,8 +13,17 @@ import 'theme.dart';
 
 /// Makes [AppState] available to every screen.
 class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({super.key, required AppState state, required super.child})
-    : super(notifier: state);
+  const AppScope({
+    super.key,
+    required AppState state,
+    required this.scheduler,
+    required super.child,
+  }) : super(notifier: state);
+
+  final TaskScheduler scheduler;
+
+  static TaskScheduler schedulerOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppScope>()!.scheduler;
 
   static AppState of(BuildContext context, {bool listen = true}) =>
       (listen
@@ -22,9 +33,10 @@ class AppScope extends InheritedNotifier<AppState> {
 }
 
 class ChatApp extends StatefulWidget {
-  const ChatApp({super.key, required this.state});
+  const ChatApp({super.key, required this.state, required this.database});
 
   final AppState state;
+  final AppDatabase database;
 
   @override
   State<ChatApp> createState() => _ChatAppState();
@@ -33,12 +45,33 @@ class ChatApp extends StatefulWidget {
 class _ChatAppState extends State<ChatApp> {
   late final AppLifecycleListener _lifecycle;
   late final BackgroundRunner _background;
+  late final TaskScheduler _scheduler;
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
     voice.load();
     _background = BackgroundRunner(widget.state);
+    _scheduler = TaskScheduler(
+      widget.state,
+      widget.database,
+      onReady: (id, text) => _messenger.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () {
+              _navigator.currentState?.popUntil((route) => route.isFirst);
+              widget.state.openChatById(id);
+            },
+          ),
+        ),
+      ),
+    );
+    _background.onStop = _scheduler.stop;
     _lifecycle = AppLifecycleListener(
       // The microphone is never on unless the user sees it.
       onHide: voice.cancelListening,
@@ -53,15 +86,19 @@ class _ChatAppState extends State<ChatApp> {
   void dispose() {
     _lifecycle.dispose();
     _background.dispose();
+    _scheduler.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AppScope(
     state: widget.state,
+    scheduler: _scheduler,
     child: Builder(
       builder: (context) => MaterialApp(
         title: 'Open Spark',
+        scaffoldMessengerKey: _messenger,
+        navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),

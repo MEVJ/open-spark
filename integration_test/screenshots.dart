@@ -12,12 +12,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
 import 'package:open_spark/src/data/models.dart';
+import 'package:open_spark/src/data/schedule.dart';
 import 'package:open_spark/src/net/allowed_hosts.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
+import 'package:open_spark/src/ui/tasks_page.dart';
 
 /// Takes the pictures for the README and the website: every screen in light
 /// and dark, with example answers from a stand-in server. The name doesn't end
@@ -136,6 +138,33 @@ void main() {
     await _hold(tester, 1000);
     await shoot('sources');
 
+    await state.setToolAccess(tools.id, ToolAccess.always, search);
+    state
+      ..newChat()
+      ..setResearch(true);
+    unawaited(state.send('Should I climb Mount Fuji in September?'));
+    await _waitFor(
+      tester,
+      find.textContaining('Early September', findRichText: true),
+    );
+    await _waitFor(tester, find.text('2 sources'));
+    await _hold(tester, 1500);
+    await shoot('research');
+    await state.setToolAccess(tools.id, ToolAccess.ask, search);
+
+    final mail = await state.saveToolServer(
+      name: 'Mail',
+      url: '$address/mail',
+      apiKey: '',
+    );
+    await state.setToolAccess(mail.id, ToolAccess.ask);
+    await ask('Tell Ann that I will be there at five.');
+    await _waitFor(tester, find.text('Allow once'));
+    await shoot('change');
+    await tester.tap(find.text("Don't allow"));
+    await _hold(tester, 1500);
+    await state.deleteToolServer(mail.id);
+
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
     await _waitFor(tester, find.text('Add server'));
     await shoot('models');
@@ -172,6 +201,23 @@ void main() {
     await _hold(tester, 3000);
     await shoot('preset-steps');
 
+    const buy = Preset(
+      id: 'buy',
+      name: 'Buy well',
+      steps: [
+        PresetStep(title: 'Needs', prompt: 'Ask what matters most.'),
+        PresetStep(title: 'Compare', prompt: 'Compare the offers.'),
+      ],
+    );
+    await state.savePreset(buy);
+    state
+      ..newChat()
+      ..usePreset(buy);
+    unawaited(state.send('Find me a used phone'));
+    await _waitFor(tester, find.text('Type something else…'));
+    await _hold(tester, 2000);
+    await shoot('question');
+
     state.newChat(project: move);
     unawaited(state.send('How much notice do I have to give?'));
     await _hold(tester, 2500);
@@ -195,6 +241,39 @@ void main() {
     await _hold(tester, 1000);
     await shoot('backup');
     navigator.pop();
+    await _hold(tester, 1000);
+
+    for (final (id, prompt, minute, days, isResearch) in [
+      (
+        'news',
+        'Summarize the most important news',
+        420,
+        {1, 2, 3, 4, 5},
+        false,
+      ),
+      ('dinner', 'Plan five quick dinners', 600, {6}, false),
+      ('phones', 'What changed in used phone prices?', 1080, {7}, true),
+    ]) {
+      await state.saveTask(
+        ScheduledTask(
+          id: id,
+          prompt: prompt,
+          minute: minute,
+          days: days,
+          isResearch: isResearch,
+          allowed: {tools.id},
+        ),
+      );
+    }
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const TasksPage()));
+    await _waitFor(tester, find.text('New task'));
+    await shoot('tasks');
+    await tester.tap(find.textContaining('important news'));
+    await _waitFor(tester, find.text('Run now'));
+    await shoot('task');
+    navigator
+      ..pop()
+      ..pop();
     await _hold(tester, 1000);
 
     if (!isDesktop) {
@@ -391,6 +470,37 @@ const _blogPreset = '''
 {"title": "Shorter and friendlier", "prompt": "Cut the draft by a third and make it warmer. Give only the final post."}]}
 ''';
 
+const _researchPlan = '''
+1. When are the trails open?
+2. What is the weather like in September?
+3. How crowded is it?
+''';
+
+const _finding = '''
+The official season ends around 10 September: https://en.wikipedia.org/wiki/Mount_Fuji
+Crowds are thinner after August: https://www.britannica.com/place/Mount-Fuji
+''';
+
+const _researchReport = '''
+**Early September, yes.** The trails close around 10 September, and the summer crowds are gone by then.
+
+| | Early | Late |
+|---|---|---|
+| Trails | Open | Closed |
+| Summit | About 5 °C | Near 0 °C |
+| Huts | Open | Closed |
+
+Book a hut ahead and keep a spare day, since typhoons are common.
+''';
+
+const _question = '''
+I can compare used phones for you. One thing first:
+
+```question
+{"question": "What matters most to you?", "options": ["Lowest price", "Best condition", "Longest warranty"]}
+```
+''';
+
 const _plan = '''
 1. Six pots on a small balcony
 2. The mistake: too much water
@@ -452,7 +562,8 @@ Future<HttpServer> _serve() async {
             'tokens': [known, variables['enable_thinking'] == false ? 0 : 1],
           });
         }
-      case '/mcp':
+      case '/mcp' || '/mail':
+        final isMail = request.uri.path == '/mail';
         final params = json['params'] as Map? ?? const {};
         answer({
           'jsonrpc': '2.0',
@@ -463,6 +574,16 @@ Future<HttpServer> _serve() async {
               '_meta': {
                 'io.modelcontextprotocol/serverInfo': {'name': 'Web tools'},
               },
+            },
+            'tools/list' when isMail => {
+              'tools': [
+                {
+                  'name': 'send_mail',
+                  'title': 'Send mail',
+                  'inputSchema': {'type': 'object'},
+                  'annotations': {'readOnlyHint': false},
+                },
+              ],
             },
             'tools/list' => {
               'tools': [
@@ -496,17 +617,24 @@ Future<HttpServer> _serve() async {
         final question = jsonEncode(
           messages.lastWhere((m) => m['role'] == 'user')['content'],
         );
+        final isLetter = question.contains('Tell Ann');
         final tools = json['tools'] as List? ?? const [];
         final search = tools
             .map((t) => ((t as Map)['function'] as Map)['name'] as String)
-            .where((name) => name.contains('web_search'))
+            .where((name) => name.contains('web_search') || isLetter)
             .firstOrNull;
         final searches =
             search != null &&
-            question.contains('Fuji') &&
+            (isLetter ||
+                question.contains('Fuji') ||
+                question.contains('Find out:')) &&
             !messages.any((m) => m['role'] == 'tool');
         final text = switch (question) {
           final q when q.contains('Write a preset') => _blogPreset,
+          final q when q.contains('Plan the research') => _researchPlan,
+          final q when q.contains('Find out:') => _finding,
+          final q when q.contains('Write the report') => _researchReport,
+          final q when q.contains('what matters most') => _question,
           final q when q.contains('Step 1 of') => _plan,
           final q when q.contains('Step 2 of') => _draft,
           final q when q.contains('Step 3 of') => _post,
@@ -535,8 +663,11 @@ Future<HttpServer> _serve() async {
                     'index': 0,
                     'id': 'call_1',
                     'function': {
-                      'name': search,
-                      'arguments': '{"query":"Mount Fuji height"}',
+                      'name': isLetter ? 'send_mail' : search,
+                      'arguments': isLetter
+                          ? '{"to":"ann@example.com","text":"Hi Ann, '
+                                'I will be there at five. See you soon!"}'
+                          : '{"query":"Mount Fuji height"}',
                     },
                   },
                 ],

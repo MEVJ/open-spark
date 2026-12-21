@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'question.dart';
 import 'sources.dart';
 
 /// Writes a chat as Markdown: questions, answers and sources, without the
@@ -19,8 +20,12 @@ String chatToMarkdown(Chat chat, List<Message> messages) {
       continue;
     }
     final (:answer, :listed) = answerOf(m);
-    if (answer.isEmpty) continue;
-    out.write('\n## Answer\n\n$answer\n');
+    final text = [
+      answer,
+      ?questionOf(m)?.plain,
+    ].where((t) => t.isNotEmpty).join('\n\n');
+    if (text.isEmpty) continue;
+    out.write('\n## Answer\n\n$text\n');
     final sources = sourcesOf(m);
     if (sources.isNotEmpty) {
       out.write('\nSources:\n\n');
