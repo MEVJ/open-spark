@@ -309,11 +309,10 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.text('Save'));
-    await _waitFor(tester, find.text('Morning news'));
-    expect(
-      // Some systems show 07:00.
+    // Only in the list, unlike the name. Some systems show 07:00.
+    await _waitFor(
+      tester,
       find.textContaining(RegExp('Mon, Tue, Wed, Thu, Fri, Sat at 0?7:00')),
-      findsOne,
     );
     await _screenshot(tester, 'tasks');
     // As if its time had come while the app was closed.
