@@ -237,7 +237,7 @@ void main() {
     state.newChat();
     await _hold(tester, const Duration(seconds: 1));
     await tester.tap(find.byTooltip('Add photos or files'));
-    await _waitFor(tester, find.text('Camera'));
+    await _waitFor(tester, find.text('Files'));
     await _screenshot(tester, 'add-menu');
     await tester.tap(find.text('Research').last);
     await _hold(tester, const Duration(seconds: 1));
