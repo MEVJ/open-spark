@@ -109,6 +109,12 @@ class _StepFields {
   }
 }
 
+String _describe(double temperature) => switch (temperature) {
+  <= 0.4 => 'precise',
+  <= 0.8 => 'balanced',
+  _ => 'creative',
+};
+
 class _PresetPageState extends State<PresetPage> {
   final _wish = TextEditingController();
   late final _name = TextEditingController(text: widget.preset?.name);
@@ -443,10 +449,10 @@ class _PresetPageState extends State<PresetPage> {
                     ),
                     SwitchListTile(
                       title: const Text('Set temperature'),
-                      subtitle: Text(
-                        _temperature?.toStringAsFixed(1) ??
-                            "Uses the server's default",
-                      ),
+                      subtitle: Text(switch (_temperature) {
+                        null => "Uses the server's default",
+                        final t => '${t.toStringAsFixed(1)} · ${_describe(t)}',
+                      }),
                       value: _temperature != null,
                       onChanged: (value) =>
                           setState(() => _temperature = value ? 0.7 : null),
@@ -454,8 +460,8 @@ class _PresetPageState extends State<PresetPage> {
                     if (_temperature case final value?)
                       Slider(
                         value: value,
-                        max: 2,
-                        divisions: 20,
+                        max: maxTemperature,
+                        divisions: 12,
                         label: value.toStringAsFixed(1),
                         onChanged: (v) => setState(() => _temperature = v),
                       ),

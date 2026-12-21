@@ -65,6 +65,9 @@ class AppState extends ChangeNotifier {
   List<Chat> chats = [];
   Chat? current;
   Selection _selection = const Selection();
+
+  /// The user's own choice, which a preset can replace in its chat.
+  Selection _ownSelection = const Selection();
   String? _presetId;
 
   /// The project of a chat that hasn't started yet.
@@ -122,6 +125,9 @@ class AppState extends ChangeNotifier {
   Project? projectOf(String? id) =>
       projects.where((p) => p.id == id).firstOrNull;
   bool get isBusy => _running != null || _inSteps;
+
+  /// The chat that is being answered. Null for a moment between steps.
+  Chat? get running => _running;
   bool isGenerating(Chat? chat) => chat != null && identical(chat, _running);
 
   ModelCard get card => cardFor(_selection.providerId, _selection.model);
@@ -151,6 +157,7 @@ class AppState extends ChangeNotifier {
     _selection = Selection.fromJson(
       (jsonDecode(await _db.setting('selection') ?? '{}') as Map).cast(),
     );
+    _ownSelection = _selection;
     builtInToolsOn = await _db.setting('tools') == 'on';
     themeMode =
         ThemeMode.values.asNameMap()[await _db.setting('theme')] ??
@@ -338,6 +345,9 @@ class AppState extends ChangeNotifier {
     await _saveProviders();
     _allowHosts();
     if (_selection.providerId == provider.id) _selection = const Selection();
+    if (_ownSelection.providerId == provider.id) {
+      _ownSelection = const Selection();
+    }
     _pickDefault();
     notifyListeners();
   }
@@ -401,7 +411,10 @@ class AppState extends ChangeNotifier {
     for (final p in providers) {
       final first = models[p.id]?.firstOrNull;
       if (first != null) {
-        _selection = Selection(providerId: p.id, model: first.id);
+        _selection = _ownSelection = Selection(
+          providerId: p.id,
+          model: first.id,
+        );
         return;
       }
     }
@@ -625,7 +638,7 @@ class AppState extends ChangeNotifier {
       _withoutTools.contains('${_selection.providerId}|${_selection.model}');
 
   void select(Selection value) {
-    _selection = value;
+    _selection = _ownSelection = value;
     _db.putSetting('selection', jsonEncode(value.toJson()));
     _rememberInChat();
   }
@@ -861,7 +874,10 @@ class AppState extends ChangeNotifier {
 
   // Chats -------------------------------------------------------------------
 
+  /// Starts without a preset, which belongs only to the chat it was chosen in.
   void newChat({Project? project}) {
+    if (preset?.selection != null) _selection = _ownSelection;
+    _presetId = null;
     current = null;
     _newChatProject = project?.id;
     notifyListeners();
@@ -970,6 +986,11 @@ class AppState extends ChangeNotifier {
     await send(text, attachments: message.attachments);
   }
 
+  /// Whether a preset's steps were interrupted in the open chat. Trying again
+  /// repeats that step and runs the ones after it.
+  bool get stoppedInSteps =>
+      current?.messages?.where((m) => m.isUser).lastOrNull?.step != null;
+
   /// Replaces the last reply, or answers a message that never got one.
   Future<void> regenerate() async {
     final chat = current;
@@ -1058,7 +1079,8 @@ class AppState extends ChangeNotifier {
             for (final a in m.attachments) a.prompt,
             ?m.step,
             m.text,
-            if (m.step != null) 'Do only this step now.',
+            if (m.step != null)
+              'Do only this step now. Start with the result and ask nothing.',
           ].where((t) => t.isNotEmpty).join('\n\n'),
           images: [
             ...?before?.images,
@@ -1127,7 +1149,10 @@ class AppState extends ChangeNotifier {
           if (project != null && project.instructions.isNotEmpty)
             project.instructions,
           if (instructions.isNotEmpty) instructions,
-          if (!_withoutHint.contains(toolKey)) cardHint,
+          if (!_withoutHint.contains(toolKey)) ...[
+            if (fromServers.isNotEmpty) sourcesHint,
+            cardHint,
+          ],
         ].join('\n\n');
         try {
           final stream = client.streamChat(

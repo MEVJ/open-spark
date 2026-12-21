@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 20 December 2026
+Last updated: 21 December 2026
 
 This policy covers the Open Spark app, published by MEVJ.
 
@@ -52,6 +52,9 @@ own policy.
 A backup is a file encrypted with a password you choose. It holds everything
 listed above, including API keys, and goes only where you save or share it.
 Anyone with the file and the password can read it.
+
+While a reply is running, Android shows a notification. It is made on your phone,
+without any push service, and never contains text from your chats.
 
 With **App lock** on, your device checks your face, fingerprint or code. The app
 only learns whether that worked. App lock hides the app's screen and doesn't

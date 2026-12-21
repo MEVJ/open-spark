@@ -52,4 +52,13 @@ Tell me {"what": "to change"}.''')!;
     final prompt = presetPrompt('Shorter', current: current, tools: ['News']);
     expect(prompt, allOf(contains('"Letters"'), contains('News')));
   });
+
+  test('lowers a temperature that would give nonsense', () {
+    double? read(Object? value) =>
+        Preset.fromJson({'id': 'a', 'name': 'A', 'temperature': value})
+            .temperature;
+    expect(read(2), maxTemperature);
+    expect(read(0.7), 0.7);
+    expect(read(null), isNull);
+  });
 }

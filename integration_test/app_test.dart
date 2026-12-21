@@ -217,6 +217,13 @@ void main() {
     expect(tester.takeException(), isNull);
     await _hold(tester);
     await _screenshot(tester, 'tool-answer');
+    // What the tool did stays closed until it is tapped.
+    expect(find.textContaining('Look up: found'), findsNothing);
+    await tester.ensureVisible(find.text('Used Look up · 2 times'));
+    await tester.tap(find.text('Used Look up · 2 times'));
+    await _waitFor(tester, find.textContaining('Look up: found'));
+    await tester.tap(find.text('Used Look up · 2 times'));
+    await _hold(tester, const Duration(seconds: 1));
     await tester.ensureVisible(find.text('1 source'));
     await _hold(tester, const Duration(seconds: 1));
     await tester.tap(find.text('1 source'));
@@ -307,10 +314,10 @@ void main() {
     await _screenshot(tester, 'preset-steps');
     await state.send('thanks');
     expect(requests.length - asked, 3, reason: 'steps run once in a chat');
-    state.usePreset(null);
+    state.newChat();
+    expect(state.preset, isNull, reason: 'a preset stays in its chat');
 
     // A project's instructions and files go along with each question.
-    state.newChat();
     await state.saveProject(
       const Project(id: 'p', name: 'House move', instructions: 'Be kind.'),
     );

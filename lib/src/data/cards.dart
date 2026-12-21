@@ -187,6 +187,12 @@ class WeatherData extends CardData {
   }
 }
 
+/// Keeps the web pages behind an answer in their own box.
+const sourcesHint =
+    'The app shows the web pages from tool results in a box under your answer. '
+    'So start with the result, and never write a list of sources, links or '
+    'searches. Name a source in a sentence only where it matters.';
+
 /// Tells the model what the app can draw, so that this works with the results
 /// of any tool and needs nothing special from a tool server.
 const cardHint =

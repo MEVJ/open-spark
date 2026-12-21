@@ -86,19 +86,24 @@ The pictures follow the light or dark theme of your GitHub page. The
 ## Features
 
 **Chat**
-- Streaming replies, with thinking in a collapsible grey box
+- Streaming replies
 - Copy buttons for code and replies, edit and resend, try again
 - Searchable chat history in the side menu. Pinned chats stay on top and are
   never cleaned up
 - Charts and weather cards, drawn on your device. The app tells the model how to
   write them, so they work with the results of any tool
-- Sources under answers that used web tools
+- Answers come first: thinking, tool calls and web sources stay in boxes that open
+  when you tap them
 - Share a chat as Markdown, and on Android share text, photos and files from
   other apps into a new chat
+- Replies go on while the phone is locked or you use another app. Android shows a
+  notification with a stop button and tells you when the answer is ready. iPhones
+  allow about half a minute
 - Dictate messages and have replies read aloud, on Android, iPhone and Mac. Both
   run on the device, and the buttons appear only if it can do that offline.
   Dictation needs Android 12 or later
-- App lock with your face, fingerprint or device code (not on Linux)
+- App lock with your face, fingerprint or device code (not on Linux). Turn it on
+  right on the first screen, or later in **Settings**
 - Light and dark themes that follow the device unless you choose
 
 **Models**
@@ -106,10 +111,12 @@ The pictures follow the light or dark theme of your GitHub page. The
 - One picker for model and thinking effort. The app finds out which
   effort levels a model accepts and offers only those. If the
   server can't tell, it goes by the model's name and may offer no choice
-- Presets with instructions, temperature and an optional fixed model. Describe
+- Presets with instructions, temperature and an optional fixed model. Each one
+  applies only to the chat you choose it in. Describe
   what you want and your model writes the preset, or write it yourself
 - Presets can have steps, such as plan, draft and check, which run one after
-  another with your next message, once in each chat
+  another with your next message, once in each chat. If the connection drops,
+  continue from the step that failed
 
 **Projects**
 - Group chats that share instructions and files

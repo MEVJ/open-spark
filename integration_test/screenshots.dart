@@ -148,6 +148,8 @@ void main() {
     await tester.tapAt(const Offset(20, 60));
     await _hold(tester, 1000);
 
+    state.newChat();
+    await _hold(tester, 1000);
     await tester.tap(find.byTooltip('Presets'));
     await _waitFor(tester, find.text('New preset'));
     await tester.tap(find.text('New preset'));
@@ -165,12 +167,10 @@ void main() {
     await shoot('preset-draft');
     await tester.tap(find.text('Save'));
     await _hold(tester, 1000);
-    state.newChat();
     unawaited(state.send('Notes: balcony tomatoes, 6 pots, too much water'));
     await _waitFor(tester, find.textContaining('Step 3 of 3'));
     await _hold(tester, 3000);
     await shoot('preset-steps');
-    state.usePreset(null);
 
     state.newChat(project: move);
     unawaited(state.send('How much notice do I have to give?'));

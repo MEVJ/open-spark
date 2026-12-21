@@ -31,6 +31,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var shareChannel: MethodChannel? = null
     private var voice: Voice? = null
+    private var background: Background? = null
 
     /** What another app shared, until the app has taken it. */
     private var shared: Intent? = null
@@ -58,6 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger, worker)
+        background = Background(this, flutterEngine.dartExecutor.binaryMessenger)
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "open_spark/app")
             .apply {
                 setMethodCallHandler { call, result ->
@@ -119,13 +121,21 @@ class MainActivity : FlutterFragmentActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == Voice.PERMISSION_REQUEST) {
-            voice?.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        when (requestCode) {
+            Voice.PERMISSION_REQUEST -> voice?.onPermission(granted)
+            Background.PERMISSION_REQUEST -> background?.onPermission(granted)
         }
+    }
+
+    /** Going back on the first screen closes the app, which would end a running reply. */
+    override fun finish() {
+        if (ReplyService.shown == null || !moveTaskToBack(true)) super.finish()
     }
 
     override fun onDestroy() {
         voice?.close()
+        background?.close()
         worker.shutdown()
         super.onDestroy()
     }

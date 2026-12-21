@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/openai_client.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'app_lock.dart';
 import 'backup_page.dart';
 import 'widgets.dart';
 
@@ -37,7 +38,13 @@ class OnboardingPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                const ProviderForm(),
+                const ProviderForm(
+                  // So that the chats are protected from the start.
+                  extra: Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: AppLockSwitch(contentPadding: EdgeInsets.zero),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => restoreBackup(context),
@@ -84,10 +91,11 @@ class ProviderPage extends StatelessWidget {
 }
 
 class ProviderForm extends StatelessWidget {
-  const ProviderForm({super.key, this.provider, this.onSaved});
+  const ProviderForm({super.key, this.provider, this.onSaved, this.extra});
 
   final ProviderConfig? provider;
   final VoidCallback? onSaved;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +107,7 @@ class ProviderForm extends StatelessWidget {
       hint: 'http://192.168.1.10:8000',
       nameHint: 'My server',
       note: 'Works with any OpenAI-compatible server.',
+      extra: extra,
       onConnect: (name, url, apiKey) async {
         await state.saveProvider(
           id: provider?.id,
@@ -123,6 +132,7 @@ class ConnectForm extends StatefulWidget {
     required this.nameHint,
     required this.note,
     required this.onConnect,
+    this.extra,
   });
 
   final String url;
@@ -132,6 +142,9 @@ class ConnectForm extends StatefulWidget {
   final String nameHint;
   final String note;
   final Future<void> Function(String name, String url, String apiKey) onConnect;
+
+  /// Shown above the button.
+  final Widget? extra;
 
   @override
   State<ConnectForm> createState() => _ConnectFormState();
@@ -218,6 +231,7 @@ class _ConnectFormState extends State<ConnectForm> {
             decoration: InputDecoration(hintText: widget.nameHint),
           ),
         ),
+        ?widget.extra,
         if (_error case final error?) ...[
           Text(error, style: TextStyle(color: colors.error)),
         ],

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../api/mcp_client.dart';
@@ -140,6 +141,9 @@ class PresetStep {
   );
 }
 
+/// Servers accept up to 2, but above this long replies turn into nonsense.
+const maxTemperature = 1.2;
+
 /// A saved way of working: instructions and steps, plus optionally a model and
 /// effort.
 class Preset {
@@ -180,7 +184,11 @@ class Preset {
       for (final s in j['steps'] as List? ?? const [])
         PresetStep.fromJson((s as Map).cast()),
     ],
-    temperature: (j['temperature'] as num?)?.toDouble(),
+    // Earlier versions allowed more.
+    temperature: switch (j['temperature']) {
+      final num t => min(t.toDouble(), maxTemperature),
+      _ => null,
+    },
     selection: j['selection'] is Map
         ? Selection.fromJson((j['selection'] as Map).cast())
         : null,

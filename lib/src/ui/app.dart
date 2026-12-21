@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
+import '../data/background.dart';
 import '../data/voice.dart';
 import 'app_lock.dart';
 import 'chat_page.dart';
@@ -31,11 +32,13 @@ class ChatApp extends StatefulWidget {
 
 class _ChatAppState extends State<ChatApp> {
   late final AppLifecycleListener _lifecycle;
+  late final BackgroundRunner _background;
 
   @override
   void initState() {
     super.initState();
     voice.load();
+    _background = BackgroundRunner(widget.state);
     _lifecycle = AppLifecycleListener(
       // The microphone is never on unless the user sees it.
       onHide: voice.cancelListening,
@@ -49,6 +52,7 @@ class _ChatAppState extends State<ChatApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _background.dispose();
     super.dispose();
   }
 
