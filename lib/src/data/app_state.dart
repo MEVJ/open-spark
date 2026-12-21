@@ -22,6 +22,7 @@ import 'models.dart';
 import 'passages.dart';
 import 'preset_draft.dart';
 import 'question.dart';
+import 'research.dart';
 
 /// A tool call that waits for the user's answer.
 class ToolRequest {
@@ -118,6 +119,19 @@ class AppState extends ChangeNotifier {
   bool appLock = false;
 
   Chat? _running;
+
+  /// Whether the next message starts a research.
+  bool researchNext = false;
+
+  /// Research needs a tool that searches.
+  bool get canResearch =>
+      toolsTurnedOn(toolServers).isNotEmpty &&
+      !_withoutTools.contains('${_selection.providerId}|${_selection.model}');
+
+  void setResearch(bool value) {
+    researchNext = value;
+    notifyListeners();
+  }
 
   /// True from the first to the last step of a preset.
   bool _inSteps = false;
@@ -888,6 +902,7 @@ class AppState extends ChangeNotifier {
     if (preset?.selection != null) _selection = _ownSelection;
     _presetId = null;
     current = null;
+    researchNext = false;
     _newChatProject = project?.id;
     notifyListeners();
   }
@@ -895,6 +910,7 @@ class AppState extends ChangeNotifier {
   Future<void> openChat(Chat chat) async {
     chat.messages ??= await _db.messages(chat.id);
     current = chat;
+    researchNext = false;
     if (chat.selection.model != null) _selection = chat.selection;
     _presetId = chat.presetId;
     notifyListeners();
@@ -972,8 +988,13 @@ class AppState extends ChangeNotifier {
       await _continueSteps(chat, messages);
       return;
     }
+    if (researchNext && canResearch) {
+      researchNext = false;
+      await _runResearch(chat, messages);
+      return;
+    }
     // A follow-up question gets an ordinary reply.
-    final steps = messages.any((m) => m.step != null)
+    final steps = messages.any((m) => m.step != null && !isResearch(m.step))
         ? const <PresetStep>[]
         : preset?.steps ?? const [];
     if (steps.isEmpty) {
@@ -995,6 +1016,9 @@ class AppState extends ChangeNotifier {
     }
     final index = messages.indexOf(message);
     if (index < 0) return;
+    if (index + 1 < messages.length && isResearch(messages[index + 1].step)) {
+      researchNext = true;
+    }
     messages.removeRange(index, messages.length);
     await _db.deleteMessagesFrom(chat.id, index);
     _checkSummary(chat);
@@ -1037,7 +1061,10 @@ class AppState extends ChangeNotifier {
   /// ones after it.
   Future<void> _continueSteps(Chat chat, List<Message> messages) async {
     final steps = preset?.steps ?? const <PresetStep>[];
-    final done = messages.where((m) => m.step != null).length;
+    final done = messages
+        .where((m) => m.step != null && !isResearch(m.step))
+        .length;
+    final step = messages.lastWhere((m) => m.step != null).step;
     _inSteps = true;
     final bool worked;
     try {
@@ -1046,8 +1073,37 @@ class AppState extends ChangeNotifier {
       _inSteps = false;
     }
     if (worked && questionOf(messages.last) == null) {
-      await _runSteps(chat, messages, steps, done);
+      await (isResearch(step)
+          ? _runResearch(chat, messages, goOn: true)
+          : _runSteps(chat, messages, steps, done));
     } else {
+      notifyListeners();
+    }
+  }
+
+  /// Plans, searches and reports, until something fails or the model has a
+  /// question, or the user stops it.
+  Future<void> _runResearch(
+    Chat chat,
+    List<Message> messages, {
+    bool goOn = false,
+  }) async {
+    _inSteps = true;
+    try {
+      var step = goOn
+          ? nextResearchStep(messages)
+          : startResearch(DateTime.now());
+      while (step != null && chats.contains(chat)) {
+        messages.add(step);
+        await _db.putMessage(chat.id, messages.length - 1, step);
+        if (!await _generate(chat, messages) ||
+            questionOf(messages.last) != null) {
+          break;
+        }
+        step = nextResearchStep(messages);
+      }
+    } finally {
+      _inSteps = false;
       notifyListeners();
     }
   }
@@ -1365,6 +1421,7 @@ class AppState extends ChangeNotifier {
         final offerTools =
             (builtInToolsOn || fromServers.isNotEmpty) &&
             !mustAnswer &&
+            !needsNoTools(earlier.where((m) => m.isUser).lastOrNull?.step) &&
             !_withoutTools.contains(toolKey);
         final calls = <int, ToolCall>{};
         final textBefore = reply.text.length;

@@ -136,6 +136,20 @@ void main() {
     await _hold(tester, 1000);
     await shoot('sources');
 
+    await state.setToolAccess(tools.id, ToolAccess.always, search);
+    state
+      ..newChat()
+      ..setResearch(true);
+    unawaited(state.send('Should I climb Mount Fuji in September?'));
+    await _waitFor(
+      tester,
+      find.textContaining('Early September', findRichText: true),
+    );
+    await _waitFor(tester, find.text('2 sources'));
+    await _hold(tester, 1500);
+    await shoot('research');
+    await state.setToolAccess(tools.id, ToolAccess.ask, search);
+
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
     await _waitFor(tester, find.text('Add server'));
     await shoot('models');
@@ -408,6 +422,29 @@ const _blogPreset = '''
 {"title": "Shorter and friendlier", "prompt": "Cut the draft by a third and make it warmer. Give only the final post."}]}
 ''';
 
+const _researchPlan = '''
+1. When are the trails open?
+2. What is the weather like in September?
+3. How crowded is it?
+''';
+
+const _finding = '''
+The official season ends around 10 September: https://en.wikipedia.org/wiki/Mount_Fuji
+Crowds are thinner after August: https://www.britannica.com/place/Mount-Fuji
+''';
+
+const _researchReport = '''
+**Early September, yes.** The trails close around 10 September, and the summer crowds are gone by then.
+
+| | Early | Late |
+|---|---|---|
+| Trails | Open | Closed |
+| Summit | About 5 °C | Near 0 °C |
+| Huts | Open | Closed |
+
+Book a hut ahead and keep a spare day, since typhoons are common.
+''';
+
 const _question = '''
 I can compare used phones for you. One thing first:
 
@@ -528,10 +565,13 @@ Future<HttpServer> _serve() async {
             .firstOrNull;
         final searches =
             search != null &&
-            question.contains('Fuji') &&
+            (question.contains('Fuji') || question.contains('Find out:')) &&
             !messages.any((m) => m['role'] == 'tool');
         final text = switch (question) {
           final q when q.contains('Write a preset') => _blogPreset,
+          final q when q.contains('Plan the research') => _researchPlan,
+          final q when q.contains('Find out:') => _finding,
+          final q when q.contains('Write the report') => _researchReport,
           final q when q.contains('what matters most') => _question,
           final q when q.contains('Step 1 of') => _plan,
           final q when q.contains('Step 2 of') => _draft,

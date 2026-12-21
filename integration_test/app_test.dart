@@ -233,6 +233,61 @@ void main() {
     await _waitFor(tester, find.text('A page about cats'));
     await _screenshot(tester, 'sources');
 
+    // Research plans, searches for each question and reports.
+    state.newChat();
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Add photos or files'));
+    await _waitFor(tester, find.text('Camera'));
+    await _screenshot(tester, 'add-menu');
+    await tester.tap(find.text('Research').last);
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.researchNext, isTrue);
+    expect(find.text('What should be researched?'), findsOne);
+    await _screenshot(tester, 'research-ready');
+    unawaited(state.send('cats or dogs'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    await tester.tap(find.text('This reply'));
+    await _waitFor(tester, find.textContaining('Cats win', findRichText: true));
+    await _hold(tester);
+    expect(state.isBusy, isFalse);
+    expect(state.researchNext, isFalse);
+    expect(find.text('Research: Plan'), findsOne);
+    expect(find.text('Research 1 of 2: Are cats calm?'), findsOne);
+    expect(find.text('Research 2 of 2: Are dogs loud?'), findsOne);
+    expect(find.text('Research: Report'), findsNothing);
+    expect(find.text('1 source'), findsOne);
+    expect(
+      find.textContaining('You said: found cats', findRichText: true),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'research');
+    await tester.tap(find.text('Research 1 of 2: Are cats calm?'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(
+      find.textContaining('You said: found cats', findRichText: true),
+      findsOne,
+    );
+    await _screenshot(tester, 'research-step');
+
+    // Stopped in the middle, it goes on from there.
+    state
+      ..newChat()
+      ..setResearch(true);
+    unawaited(state.send('birds or fish'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    state.stop();
+    await _waitFor(tester, find.byTooltip('Try again'));
+    expect(state.isBusy, isFalse);
+    expect(state.stoppedInSteps, isTrue);
+    await tester.tap(find.byTooltip('Try again'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    await tester.tap(find.text('This reply'));
+    await _waitFor(tester, find.textContaining('Cats win', findRichText: true));
+    await _hold(tester);
+    expect(find.text('Research: Plan'), findsOne);
+    expect(find.text('Research 2 of 2: Are dogs loud?'), findsOne);
+
     // A model that never stops asking for tools still has to answer.
     state.newChat();
     unawaited(state.send('never stop'));
@@ -762,6 +817,8 @@ Future<HttpServer> _startServer(
       final wantsTool =
           tools != null &&
           (neverStops ||
+              '$text'.contains('Find out:') &&
+                  (messages.last as Map)['role'] != 'tool' ||
               messages.any((m) => (m as Map)['content'] == 'use the tool') &&
                   messages.where((m) => (m as Map)['role'] == 'tool').length <
                       2);
@@ -787,6 +844,12 @@ Future<HttpServer> _startServer(
                   'Let me look.<tool_call>\n<function=look_up>\n'
                   '</function>\n</tool_call>',
             }
+          else if ('$text'.contains('Plan the research'))
+            {'content': '1. Are cats calm?\n2. Are dogs loud?'}
+          else if ('$text'.contains('Find out:'))
+            {'content': 'Found out: yes (https://cats.example/page).'}
+          else if ('$text'.contains('Write the report'))
+            {'content': '**Cats win.** They are calmer.'}
           else if ('$text'.contains('Ask first.'))
             {
               'content':

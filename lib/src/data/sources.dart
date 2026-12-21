@@ -89,7 +89,23 @@ final _rule = RegExp(r'^\s*(?:[-*_] ?){3,}\s*$');
 /// The web pages behind a reply. Pages that the reply links to come first.
 /// Tools answer in many ways: JSON with addresses, or text where an address has
 /// its own line and the first line of the paragraph is the title.
-List<Source> sourcesOf(Message message, {int max = 12}) {
+///
+/// For a report, [behind] holds the research. Only what it used counts then.
+List<Source> sourcesOf(Message message, {List<Message>? behind, int max = 12}) {
+  if (behind != null) {
+    final all = <String, Source>{};
+    for (final m in behind) {
+      if (m.isUser) continue;
+      final cited = {
+        for (final link in _link.allMatches(splitThinking(m.text).answer))
+          if (_parse(link[0]!) case final url?) _key(url),
+      };
+      for (final s in sourcesOf(m, max: 100)) {
+        if (cited.contains(_key(s.url))) all.putIfAbsent(_key(s.url), () => s);
+      }
+    }
+    if (all.isNotEmpty) return all.values.take(40).toList();
+  }
   final found = <String, Source>{};
   void add(String address, String title) {
     final url = _parse(address);

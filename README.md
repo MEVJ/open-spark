@@ -77,7 +77,13 @@ The pictures follow the light or dark theme of your GitHub page. The
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/permission-dark.webp"><img src="docs/phone/permission-light.webp" width="250" alt="You decide what is sent"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/sources-dark.webp"><img src="docs/phone/sources-light.webp" width="250" alt="Sources you can check"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tools-dark.webp"><img src="docs/phone/tools-light.webp" width="250" alt="Permission for each tool"></picture> |
 
-### 7. Keep it yours
+### 7. Give it bigger questions
+
+| Research with a report | It asks when it needs to know |
+|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/research-dark.webp"><img src="docs/phone/research-light.webp" width="250" alt="Research with a report"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/question-dark.webp"><img src="docs/phone/question-light.webp" width="250" alt="It asks when it needs to know"></picture> |
+
+### 8. Keep it yours
 
 | Privacy and app lock | Encrypted backup | Usage |
 |:---:|:---:|:---:|
@@ -124,6 +130,15 @@ The pictures follow the light or dark theme of your GitHub page. The
   another with your next message, once in each chat. A step can ask you a question
   and goes on with your answer. If the connection drops, continue from the step
   that failed
+
+**Research**
+- Tap **+** and **Research**, then ask a bigger question. Your model plans up to six
+  questions, searches for each with the tools you connected, and writes a
+  report with its sources
+- Each step waits in a closed box, so the report stands out. After a break, it
+  goes on from the step it had reached
+- Works with any connected tool that can search. It takes a few minutes, and you
+  can put the phone away meanwhile
 
 **Projects**
 - Group chats that share instructions and files
