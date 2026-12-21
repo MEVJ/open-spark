@@ -11,12 +11,14 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
+import 'package:open_spark/src/data/memory.dart';
 import 'package:open_spark/src/data/models.dart';
 import 'package:open_spark/src/data/schedule.dart';
 import 'package:open_spark/src/net/allowed_hosts.dart';
 import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
+import 'package:open_spark/src/ui/memory_page.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 import 'package:open_spark/src/ui/tasks_page.dart';
@@ -218,6 +220,19 @@ void main() {
     await _hold(tester, 2000);
     await shoot('question');
 
+    await state.saveMemory(
+      const Memory(
+        about:
+            'I live in Singapore. Prices in SGD, metric units and short '
+            'answers, please.',
+        facts: ['Works as a teacher', 'Prefers trains to cars'],
+      ),
+    );
+    await ask('We have two kids, 5 and 8. What can we do on a rainy Sunday?');
+    await shoot('memory-ask');
+    await tester.tap(find.text('Save'));
+    await _hold(tester, 500);
+
     state.newChat(project: move);
     unawaited(state.send('How much notice do I have to give?'));
     await _hold(tester, 2500);
@@ -231,6 +246,11 @@ void main() {
     );
     await _waitFor(tester, find.text('Rental contract.docx'));
     await shoot('project');
+    navigator.pop();
+    await _hold(tester, 1000);
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const MemoryPage()));
+    await _waitFor(tester, find.text('Remembered'));
+    await shoot('memory');
     navigator.pop();
     await _hold(tester, 1000);
     navigator.push(MaterialPageRoute<void>(builder: (_) => const BackupPage()));
@@ -493,6 +513,19 @@ const _researchReport = '''
 Book a hut ahead and keep a spare day, since typhoons are common.
 ''';
 
+const _rainy = '''
+Three ideas near you that stay dry:
+
+1. **Science Centre Singapore**: hands-on for both ages. Go early, it fills up.
+2. **National Museum**: the rainforest animation is great for a 5-year-old.
+3. **Den and film night at home**: blankets, torches and popcorn, S\$5 at most.
+
+All of them are easy to reach by MRT.
+
+```memory
+{"facts": ["Has two kids, 5 and 8"]}
+```''';
+
 const _question = '''
 I can compare used phones for you. One thing first:
 
@@ -634,6 +667,7 @@ Future<HttpServer> _serve() async {
           final q when q.contains('Plan the research') => _researchPlan,
           final q when q.contains('Find out:') => _finding,
           final q when q.contains('Write the report') => _researchReport,
+          final q when q.contains('two kids') => _rainy,
           final q when q.contains('what matters most') => _question,
           final q when q.contains('Step 1 of') => _plan,
           final q when q.contains('Step 2 of') => _draft,

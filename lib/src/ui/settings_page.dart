@@ -6,6 +6,7 @@ import '../data/models.dart';
 import 'app.dart';
 import 'app_lock.dart';
 import 'backup_page.dart';
+import 'memory_page.dart';
 import 'presets.dart';
 import 'provider_form.dart';
 import 'tool_servers.dart';
@@ -49,6 +50,22 @@ class SettingsPage extends StatelessWidget {
                 leading: const Icon(Icons.add_rounded),
                 title: const Text('Add server'),
                 onTap: () => open(const ProviderPage()),
+              ),
+            ],
+          ),
+          Section(
+            title: 'About you',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.psychology_outlined),
+                title: const Text('Memory'),
+                subtitle: Text(
+                  memoryStatus(state.memory),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: arrow,
+                onTap: () => open(const MemoryPage()),
               ),
             ],
           ),

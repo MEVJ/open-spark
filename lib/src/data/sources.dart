@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../api/thinking.dart';
+import 'memory.dart';
 import 'models.dart';
 import 'question.dart';
 
@@ -82,8 +83,8 @@ final _rule = RegExp(r'^\s*(?:[-*_] ?){3,}\s*$');
 
 /// The answer without lists of sources and questions to the person.
 ({String answer, String listed}) answerOf(Message message) => splitSources(
-  splitQuestion(splitThinking(message.text).answer).answer,
-  textToo: message.tools.isNotEmpty,
+  splitQuestion(splitMemory(splitThinking(message.text).answer).answer).answer,
+  textToo: message.tools.any((t) => t.name != memoryStep),
 );
 
 /// The web pages behind a reply. Pages that the reply links to come first.
