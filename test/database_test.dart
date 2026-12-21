@@ -88,9 +88,16 @@ void main() {
     await old.close();
     final updated = await AppDatabase.open(databaseFactoryFfi, path: path);
     expect((await updated.chats()).single.isPinned, isFalse);
-    final step = Message(isUser: true, text: 'Plan', step: 'Step 1 of 2');
+    expect((await updated.chats()).single.summarized, 0);
+    final step = Message(
+      isUser: true,
+      text: 'Plan',
+      step: 'Step 1 of 2',
+      contextTokens: 7,
+    );
     await updated.putMessage('a', 0, step);
-    expect((await updated.messages('a')).single.step, 'Step 1 of 2');
+    final read = (await updated.messages('a')).single;
+    expect((read.step, read.contextTokens), ('Step 1 of 2', 7));
     await updated.close();
   });
 
@@ -125,9 +132,16 @@ void main() {
 
   test('updating a chat keeps its messages and choices', () async {
     final chat = await add('a', 1);
-    chat.title = 'Renamed';
+    chat
+      ..title = 'Renamed'
+      ..summary = 'So far'
+      ..summarized = 4;
     await db.putChat(chat);
-    expect((await db.chats()).single.title, 'Renamed');
+    final read = (await db.chats()).single;
+    expect(
+      (read.title, read.summary, read.summarized),
+      ('Renamed', 'So far', 4),
+    );
     expect((await db.chats()).single.selection.effort, Effort.high);
     expect(await db.messages('a'), hasLength(1));
   });

@@ -42,7 +42,7 @@ class BackgroundRunner {
 
   void _update() {
     // Between two steps of a preset.
-    if (_state.isBusy && _state.running == null) return;
+    if (_state.isBusy && _state.running == null && !_state.isCompacting) return;
     final text = workInProgress(_state);
     if (text == _shown) return;
     final before = _shown;
@@ -94,6 +94,7 @@ class BackgroundRunner {
 /// does nothing.
 String? workInProgress(AppState state) {
   if (state.toolRequest != null) return 'Waiting for your permission';
+  if (state.isCompacting) return 'Making room in the chat…';
   if (state.isBusy) {
     final step = state.running?.messages
         ?.lastWhere((m) => m.isUser, orElse: () => Message(isUser: true))

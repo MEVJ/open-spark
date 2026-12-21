@@ -12,6 +12,8 @@ crash reporting, and the developer receives no data from it.
 - Your chats, attached photos and files, and usage figures such as token
   counts. Chats that you don't pin are deleted after 30 days without
   activity, and you can delete any chat sooner in the app.
+- Summaries your model writes of long chats. They are kept and deleted with the
+  chat.
 - Your projects with their instructions and the text of their files, until you
   delete them.
 - The addresses and names of the model servers and tool servers you add, the

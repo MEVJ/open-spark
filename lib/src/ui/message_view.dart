@@ -209,9 +209,24 @@ class AssistantMessage extends StatelessWidget {
               thinking.isEmpty &&
               activeTool == null &&
               state.toolRequest == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: _Spinner(),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                spacing: 10,
+                children: [
+                  const _Spinner(),
+                  if (state.isCompacting)
+                    Expanded(
+                      child: Text(
+                        'Making room in the chat…',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           if (answer.isNotEmpty) SelectionArea(child: MarkdownView(answer)),
           if (!isGenerating && answer.isNotEmpty && message.tools.isNotEmpty)

@@ -306,6 +306,7 @@ class Message {
     List<ToolStep>? tools,
     this.attachments = const [],
     this.step,
+    this.contextTokens,
   }) : tools = tools ?? [];
 
   final bool isUser;
@@ -321,6 +322,9 @@ class Message {
   /// Set if a preset sent this message and not the user: 'Step 1 of 3: Plan'.
   final String? step;
 
+  /// About how much of the context the chat takes up to and with this reply.
+  int? contextTokens;
+
   Json toRow() => {
     'is_user': isUser ? 1 : 0,
     'text': text,
@@ -328,6 +332,7 @@ class Message {
     'thinking_ms': thinkingMs,
     'error': error,
     'step': step,
+    'context_tokens': contextTokens,
     'tools': jsonEncode([
       for (final t in tools) [t.name, t.arguments, t.result],
     ]),
@@ -340,6 +345,7 @@ class Message {
     thinkingMs: r['thinking_ms'] as int?,
     error: r['error'] as String?,
     step: r['step'] as String?,
+    contextTokens: r['context_tokens'] as int?,
     tools: [
       for (final t in jsonDecode(r['tools'] as String) as List)
         ToolStep(t[0] as String, t[1] as String, t[2] as String),
@@ -357,6 +363,8 @@ class Chat {
     this.presetId,
     this.projectId,
     this.isPinned = false,
+    this.summary,
+    this.summarized = 0,
   });
 
   final String id;
@@ -372,6 +380,10 @@ class Chat {
   /// Pinned chats stay on top and are never cleaned up.
   bool isPinned;
 
+  /// What the model gets instead of the first [summarized] messages.
+  String? summary;
+  int summarized;
+
   Json toRow() => {
     'id': id,
     'title': title,
@@ -382,6 +394,8 @@ class Chat {
     'preset_id': presetId,
     'project_id': projectId,
     'pinned': isPinned ? 1 : 0,
+    'summary': summary,
+    'summarized': summarized,
   };
 
   factory Chat.fromRow(Json r) => Chat(
@@ -396,6 +410,8 @@ class Chat {
     presetId: r['preset_id'] as String?,
     projectId: r['project_id'] as String?,
     isPinned: r['pinned'] == 1,
+    summary: r['summary'] as String?,
+    summarized: r['summarized'] as int,
   );
 }
 

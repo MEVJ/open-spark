@@ -14,7 +14,7 @@ class AppDatabase {
   /// Metrics, and chats that aren't pinned, are deleted after this long.
   static const retention = Duration(days: 30);
 
-  static const _version = 4;
+  static const _version = 5;
 
   final Database _db;
   final DatabaseFactory _factory;
@@ -47,6 +47,16 @@ class AppDatabase {
             await db.execute('ALTER TABLE chats ADD COLUMN project_id TEXT');
             await db.execute(_projects);
             await db.execute(_projectFiles);
+          }
+          if (from < 5) {
+            await db.execute(
+              'ALTER TABLE messages ADD COLUMN context_tokens INTEGER',
+            );
+            await db.execute('ALTER TABLE chats ADD COLUMN summary TEXT');
+            await db.execute(
+              'ALTER TABLE chats ADD COLUMN summarized INTEGER NOT NULL '
+              'DEFAULT 0',
+            );
           }
         },
       ),
@@ -94,7 +104,9 @@ class AppDatabase {
       effort TEXT,
       preset_id TEXT,
       project_id TEXT,
-      pinned INTEGER NOT NULL DEFAULT 0
+      pinned INTEGER NOT NULL DEFAULT 0,
+      summary TEXT,
+      summarized INTEGER NOT NULL DEFAULT 0
     )''',
     'CREATE INDEX chats_updated ON chats (updated_at)',
     '''CREATE TABLE messages (
@@ -106,6 +118,7 @@ class AppDatabase {
       thinking_ms INTEGER,
       error TEXT,
       step TEXT,
+      context_tokens INTEGER,
       tools TEXT NOT NULL,
       PRIMARY KEY (chat_id, position)
     )''',

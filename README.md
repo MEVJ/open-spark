@@ -92,6 +92,10 @@ The pictures follow the light or dark theme of your GitHub page. The
   never cleaned up
 - Charts and weather cards, drawn on your device. The app tells the model how to
   write them, so they work with the results of any tool
+- A small circle shows how much of the model's context a chat uses. At 90% your
+  model sums up the older part by itself, or whenever you choose **Compact now**.
+  You still see the whole chat. Some servers don't tell how much fits, so compact
+  there yourself
 - Answers come first: thinking, tool calls and web sources stay in boxes that open
   when you tap them
 - Share a chat as Markdown, and on Android share text, photos and files from

@@ -317,6 +317,37 @@ void main() {
     state.newChat();
     expect(state.preset, isNull, reason: 'a preset stays in its chat');
 
+    // The model works from a summary once the chat is compacted.
+    String given() => [
+      for (final m in requests.last['messages']! as List)
+        if ((m as Map)['role'] != 'system') m['content'],
+    ].join('|');
+    await state.send('my cat is called Miso');
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Context: 0% used'));
+    await _waitFor(tester, find.text('Compact now'));
+    await _screenshot(tester, 'context');
+    await tester.tap(find.text('Compact now'));
+    await _waitFor(tester, find.textContaining('Compacted:'));
+    expect(given(), contains('Miso'));
+    expect(given(), contains('Summarize this chat'));
+    await state.send('hello again');
+    expect(given(), startsWith('Summary of the earlier part of this chat:'));
+    expect(given(), isNot(contains('Miso')));
+
+    // At 90% it happens by itself. The stand-in model repeats the text.
+    await state.send('long ' * 12000);
+    expect(state.contextShare, greaterThan(0.9));
+    final before = requests.length;
+    await state.send('and now?');
+    expect(requests.length - before, 2);
+    expect(given().length, lessThan(5000));
+    expect(given(), endsWith('and now?'));
+    expect(state.contextShare, lessThan(0.1));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    state.newChat();
+
     // A project's instructions and files go along with each question.
     await state.saveProject(
       const Project(id: 'p', name: 'House move', instructions: 'Be kind.'),

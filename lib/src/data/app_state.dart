@@ -17,6 +17,7 @@ import 'cards.dart';
 import 'database.dart';
 import 'export.dart';
 import 'backup.dart';
+import 'context.dart';
 import 'models.dart';
 import 'passages.dart';
 import 'preset_draft.dart';
@@ -124,7 +125,7 @@ class AppState extends ChangeNotifier {
       projectOf(current == null ? _newChatProject : current!.projectId);
   Project? projectOf(String? id) =>
       projects.where((p) => p.id == id).firstOrNull;
-  bool get isBusy => _running != null || _inSteps;
+  bool get isBusy => _running != null || _inSteps || isCompacting;
 
   /// The chat that is being answered. Null for a moment between steps.
   Chat? get running => _running;
@@ -983,6 +984,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     messages.removeRange(index, messages.length);
     await _db.deleteMessagesFrom(chat.id, index);
+    _checkSummary(chat);
     await send(text, attachments: message.attachments);
   }
 
@@ -998,6 +1000,8 @@ class AppState extends ChangeNotifier {
     if (isBusy || chat == null || messages == null || messages.isEmpty) return;
     if (!messages.last.isUser) messages.removeLast();
     await _db.deleteMessagesFrom(chat.id, messages.length);
+    _checkSummary(chat);
+    await _db.putChat(chat);
     _allowedForReply.clear();
     final steps = preset?.steps ?? const <PresetStep>[];
     final done = messages.where((m) => m.step != null).length;
@@ -1051,16 +1055,73 @@ class AppState extends ChangeNotifier {
 
   void stop() => _cancel?.cancel();
 
-  /// Returns whether the reply is complete.
-  Future<bool> _generate(Chat chat, List<Message> messages) async {
-    final provider = providers
-        .where((p) => p.id == chat.selection.providerId)
-        .firstOrNull;
-    final model = chat.selection.model;
-    final preset = presets.where((p) => p.id == chat.presetId).firstOrNull;
-    final instructions = preset?.instructions.trim() ?? '';
-    final history = <ApiMessage>[];
-    for (final m in messages) {
+  // Context -----------------------------------------------------------------
+
+  int? _contextLength(Selection choice) => models[choice.providerId]
+      ?.where((m) => m.id == choice.model)
+      .firstOrNull
+      ?.contextLength;
+
+  /// How many tokens the chosen model can take, if its server tells.
+  int? get contextLength => _contextLength(_selection);
+
+  /// About how many tokens of the open chat go along with the next message.
+  /// Null in a chat without a reply.
+  int? get contextUsed {
+    final chat = current;
+    final messages = chat?.messages;
+    if (chat == null || messages == null || !messages.any((m) => !m.isUser)) {
+      return null;
+    }
+    return _tokensOf(chat, messages);
+  }
+
+  double? get contextShare => switch ((contextUsed, contextLength)) {
+    (final used?, final limit?) when limit > 0 => min(1, used / limit),
+    _ => null,
+  };
+
+  /// True while the model sums up a chat to make room.
+  bool isCompacting = false;
+
+  bool get canCompact {
+    final chat = current;
+    final messages = chat?.messages;
+    return !isBusy &&
+        chat != null &&
+        messages != null &&
+        messages.skip(chat.summarized).any((m) => !m.isUser);
+  }
+
+  /// Counts from the last reply whose size the server told.
+  int _tokensOf(Chat chat, List<Message> messages) {
+    final known = messages.lastIndexWhere((m) => m.contextTokens != null);
+    final isKnown = known >= chat.summarized;
+    return messages
+        .skip(isKnown ? known + 1 : chat.summarized)
+        .fold(
+          isKnown
+              ? messages[known].contextTokens!
+              : estimateTokens(chat.summary ?? ''),
+          (sum, m) => sum + _sizeOf(m),
+        );
+  }
+
+  static int _sizeOf(Message m) => m.isUser
+      ? m.attachments.fold(
+          estimateTokens(m.text),
+          (sum, a) =>
+              sum + estimateTokens(a.text ?? '') + 1000 * a.images.length,
+        )
+      : estimateTokens(splitThinking(m.text).answer);
+
+  /// What the model gets of a chat. The start may be only a summary.
+  List<ApiMessage> _history(List<Message> messages, Chat chat) {
+    final history = <ApiMessage>[
+      if (chat.summary case final summary?)
+        ApiMessage('user', summaryNote(summary)),
+    ];
+    for (final m in messages.skip(chat.summarized)) {
       if (!m.isUser) {
         // Old thinking is left out: it wastes context, and models expect it.
         final answer = splitThinking(m.text).answer;
@@ -1091,7 +1152,97 @@ class AppState extends ChangeNotifier {
         ),
       );
     }
+    return history;
+  }
 
+  /// Compacts the open chat. Returns why it didn't work, or null.
+  Future<String?> compact() async {
+    final chat = current;
+    final provider = providers
+        .where((p) => p.id == _selection.providerId)
+        .firstOrNull;
+    if (!canCompact || chat == null) return null;
+    if (provider == null) return 'Choose a model first.';
+    final client = _client(provider);
+    final cancel = _cancel = CancelToken();
+    try {
+      await _compact(chat, chat.messages!, _selection, client, cancel);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } finally {
+      client.close();
+      _cancel = null;
+    }
+  }
+
+  /// Lets the model sum up everything up to its last reply.
+  Future<void> _compact(
+    Chat chat,
+    List<Message> messages,
+    Selection choice,
+    OpenAiClient client,
+    CancelToken cancel,
+  ) async {
+    final end = messages.lastIndexWhere((m) => !m.isUser) + 1;
+    if (end <= chat.summarized) return;
+    isCompacting = true;
+    notifyListeners();
+    try {
+      final history = [
+        ..._history(messages.sublist(0, end), chat),
+        const ApiMessage('user', compactPrompt),
+      ];
+      // Leaves room for the summary, also after a change to a smaller model.
+      if (_contextLength(choice) case final limit?) {
+        shorten(history, (limit * 0.8).round());
+      }
+      final card = cardFor(choice.providerId, choice.model);
+      final text = StringBuffer();
+      await for (final delta in client.streamChat(
+        model: choice.model!,
+        messages: history,
+        options: ChatOptions(
+          // A summary needs no thinking, which would only take up room.
+          extra: card.requestFields(
+            card.efforts.contains(Effort.off) ? Effort.off : choice.effort,
+          ),
+        ),
+        cancel: cancel,
+      )) {
+        text.write(delta.text);
+      }
+      if (cancel.isCancelled) return;
+      final summary = splitThinking('$text').answer.trim();
+      if (summary.isEmpty) {
+        throw const ApiException("The model didn't write a summary.");
+      }
+      chat
+        ..summary = summary
+        ..summarized = end;
+      if (chats.contains(chat)) await _db.putChat(chat);
+    } finally {
+      isCompacting = false;
+      notifyListeners();
+    }
+  }
+
+  /// After messages were removed, the summary may tell of things that are gone.
+  void _checkSummary(Chat chat) {
+    if (chat.messages!.length >= chat.summarized) return;
+    chat
+      ..summary = null
+      ..summarized = 0;
+  }
+
+  /// Returns whether the reply is complete.
+  Future<bool> _generate(Chat chat, List<Message> messages) async {
+    final provider = providers
+        .where((p) => p.id == chat.selection.providerId)
+        .firstOrNull;
+    final model = chat.selection.model;
+    final preset = presets.where((p) => p.id == chat.presetId).firstOrNull;
+    final instructions = preset?.instructions.trim() ?? '';
     final project = projectOf(chat.projectId);
     final reply = Message(isUser: false);
     final position = messages.length;
@@ -1111,16 +1262,21 @@ class AppState extends ChangeNotifier {
     final toolClients = <String, McpClient>{};
     var lastSaved = 0;
     int? firstTokenMs, promptTokens, completionTokens;
+    // Of the first request, before tools add what later messages don't need.
+    int? chatTokens;
+    final limit = _contextLength(chat.selection);
     try {
+      final earlier = messages.sublist(0, position);
+      if (limit != null && _tokensOf(chat, earlier) > limit * compactAt) {
+        try {
+          await _compact(chat, earlier, chat.selection, client, cancel);
+        } on ApiException {
+          // It may still fit. If not, the server says so.
+        }
+      }
+      final history = _history(earlier, chat);
       if (project != null) {
-        final found = await _lookInProject(
-          project,
-          messages,
-          models[provider.id]
-              ?.where((m) => m.id == model)
-              .firstOrNull
-              ?.contextLength,
-        );
+        final found = await _lookInProject(project, messages, limit);
         if (found != null) {
           final question = history.removeLast();
           history.add(
@@ -1137,7 +1293,11 @@ class AppState extends ChangeNotifier {
         }
       }
       final toolKey = '${provider.id}|$model';
-      for (var round = 0; ; round++) {
+      for (var round = 0; !cancel.isCancelled; round++) {
+        // Long tool results could otherwise fill the context during a reply.
+        if (round > 0 && limit != null) {
+          shorten(history, (limit * 0.8).round(), toolsOnly: true);
+        }
         final fromServers = toolsTurnedOn(toolServers);
         final offerTools =
             (builtInToolsOn || fromServers.isNotEmpty) &&
@@ -1188,6 +1348,7 @@ class AppState extends ChangeNotifier {
             }
             if (delta.promptTokens case final n?) {
               promptTokens = (promptTokens ?? 0) + n;
+              chatTokens ??= n;
             }
             if (delta.completionTokens case final n?) {
               completionTokens = (completionTokens ?? 0) + n;
@@ -1296,6 +1457,10 @@ class AppState extends ChangeNotifier {
             : 'done',
       ),
     );
+    if (chatTokens case final n?) {
+      reply.contextTokens =
+          n + estimateTokens(splitThinking(reply.text).answer);
+    }
     // The chat may have been deleted while it was being answered.
     if (chats.contains(chat)) {
       await _db.putMessage(chat.id, position, reply);

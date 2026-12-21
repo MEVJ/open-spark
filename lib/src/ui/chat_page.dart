@@ -12,6 +12,7 @@ import '../data/voice.dart';
 import '../platform.dart';
 import 'app.dart';
 import 'attachment_view.dart';
+import 'context_ring.dart';
 import 'history_drawer.dart';
 import 'message_view.dart';
 import 'model_sheet.dart';
@@ -310,7 +311,7 @@ class _ChatPageState extends State<ChatPage> {
                                   if (message.step case final step?) {
                                     return StepMarker(step, message.text);
                                   }
-                                  return message.isUser
+                                  final view = message.isUser
                                       ? UserMessage(
                                           message,
                                           onEdit: () => _startEdit(message),
@@ -323,6 +324,23 @@ class _ChatPageState extends State<ChatPage> {
                                               i == 0 &&
                                               state.isGenerating(chat),
                                         );
+                                  final summary = chat?.summary;
+                                  if (summary == null ||
+                                      messages.length - i != chat!.summarized) {
+                                    return view;
+                                  }
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      view,
+                                      StepMarker(
+                                        'Compacted: the model works from a '
+                                        'summary of the chat above',
+                                        summary,
+                                      ),
+                                    ],
+                                  );
                                 },
                               ),
                               _JumpToLatest(_scroll),
@@ -728,6 +746,7 @@ class _Composer extends StatelessWidget {
                       ),
                       onPressed: () => showPresetSheet(context),
                     ),
+                    const ContextRing(),
                     if (compact) ...[
                       Expanded(child: field),
                       ConstrainedBox(
