@@ -311,7 +311,8 @@ void main() {
     await tester.tap(find.text('Save'));
     await _waitFor(tester, find.text('Morning news'));
     expect(
-      find.textContaining('Mon, Tue, Wed, Thu, Fri, Sat at 7:00'),
+      // Some systems show 07:00.
+      find.textContaining(RegExp('Mon, Tue, Wed, Thu, Fri, Sat at 0?7:00')),
       findsOne,
     );
     await _screenshot(tester, 'tasks');
