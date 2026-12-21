@@ -9,10 +9,11 @@ on:
 permissions:
   contents: read
 
-# A newer push makes an older test run pointless.
+# A newer push makes an older test run pointless. Not on main, where a cancelled
+# run would show as failing in the README.
 concurrency:
   group: build-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   android:
