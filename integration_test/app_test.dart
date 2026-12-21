@@ -246,11 +246,12 @@ void main() {
     expect(find.textContaining('tool_call>', findRichText: true), findsNothing);
     expect(state.isBusy, isFalse);
 
-    // Models sometimes forget the code block around a chart.
+    // Models sometimes forget the code block around a chart, or a word in it.
     state.newChat();
     await state.send(
-      '\n\nchart: {"type":"bar","title":"Phones","unit":"SGD","labels":'
-      '["A","B"],"series":[{"name":"Price","values":[438,498]}]}\n\nDone.',
+      '\n\nchart: {"type":"bar","title":"Rating","unit":"/5","labels":'
+      '["Twelve Data","Finnhub","Massive"],"series":['
+      '{"name":"Quality":[4.5,3.5,4.5]},{"name":"Value":[4.5,4,3]}]}\n\nDone.',
     );
     await _hold(tester);
     expect(find.byType(DataCard), findsOne);

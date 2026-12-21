@@ -48,8 +48,13 @@ Object? _decode(String text) {
 }
 
 /// Mends what models get wrong in JSON: brackets that are missing or too many,
-/// commas before a bracket, comments, and bare numbers with a currency.
-String _repair(String text) {
+/// commas before a bracket, comments, bare numbers with a currency, and
+/// `"name":"Price":[1,2]` without the word "values".
+String _repair(String code) {
+  final text = code.replaceAllMapped(
+    RegExp(r'("(?:name|label)"\s*:\s*"(?:[^"\\]|\\.)*")\s*:\s*(?=\[)'),
+    (m) => '${m[1]},"values":',
+  );
   final out = StringBuffer();
   final open = <String>[];
   final bare = StringBuffer();
@@ -191,6 +196,24 @@ class ChartData extends CardData {
     var rawSeries = data['series'] ?? data['datasets'];
     if (isMeant) {
       rawSeries ??= data['values'] ?? data['data'];
+      // {"Price": [1, 2]}
+      if (rawSeries is List) {
+        rawSeries = [
+          for (final s in rawSeries)
+            if (s case final Map m
+                when m.length == 1 &&
+                    m.values.single is List &&
+                    !const {'values', 'data'}.contains(m.keys.single))
+              {'name': m.keys.single, 'values': m.values.single}
+            else
+              s,
+        ];
+      } else if (rawSeries is Map) {
+        rawSeries = [
+          for (final MapEntry(:key, :value) in rawSeries.entries)
+            {'name': key, 'values': value},
+        ];
+      }
       // One list of numbers, or of points with their own labels.
       if (rawSeries is List &&
           rawSeries.isNotEmpty &&

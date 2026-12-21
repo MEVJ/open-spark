@@ -145,6 +145,30 @@ void main() {
     }
   });
 
+  test('reads series without the word "values"', () {
+    const start =
+        '{"type":"bar","title":"Quality vs value rating (out of 5)",'
+        '"unit":"score /5","labels":["Twelve Data","Finnhub","Massive"],';
+    for (final code in [
+      // As a real model wrote it.
+      '$start"series":[{"name":"Quality & reliability":[4.5,3.5,4.5]},'
+          '{"name":"Value for money":[4.5,4,3]}]}',
+      '$start"series":[{"Quality & reliability":[4.5,3.5,4.5]},'
+          '{"Value for money":[4.5,4,3]}]}',
+      '$start"series":{"Quality & reliability":[4.5,3.5,4.5],'
+          '"Value for money":[4.5,4,3]}}',
+    ]) {
+      final chart = CardData.parseAll('chart', code).single as ChartData;
+      expect(
+        [for (final s in chart.series) s.name],
+        ['Quality & reliability', 'Value for money'],
+        reason: code,
+      );
+      expect(chart.series.first.values, [4.5, 3.5, 4.5]);
+      expect(chart.series.last.values, [4.5, 4, 3]);
+    }
+  });
+
   test('shows numbers that have no label', () {
     final chart =
         CardData.parse(
