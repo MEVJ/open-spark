@@ -16,7 +16,7 @@ class AppDatabase {
   /// Metrics, and chats that aren't pinned, are deleted after this long.
   static const retention = Duration(days: 30);
 
-  static const _version = 5;
+  static const _version = 6;
 
   final Database _db;
   final DatabaseFactory _factory;
@@ -58,6 +58,11 @@ class AppDatabase {
             await db.execute(
               'ALTER TABLE chats ADD COLUMN summarized INTEGER NOT NULL '
               'DEFAULT 0',
+            );
+          }
+          if (from < 6) {
+            await db.execute(
+              'ALTER TABLE chats ADD COLUMN memory INTEGER NOT NULL DEFAULT 1',
             );
           }
         },
@@ -108,7 +113,8 @@ class AppDatabase {
       project_id TEXT,
       pinned INTEGER NOT NULL DEFAULT 0,
       summary TEXT,
-      summarized INTEGER NOT NULL DEFAULT 0
+      summarized INTEGER NOT NULL DEFAULT 0,
+      memory INTEGER NOT NULL DEFAULT 1
     )''',
     'CREATE INDEX chats_updated ON chats (updated_at)',
     '''CREATE TABLE messages (

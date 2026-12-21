@@ -371,6 +371,7 @@ class Chat {
     this.isPinned = false,
     this.summary,
     this.summarized = 0,
+    this.usesMemory = true,
   });
 
   final String id;
@@ -390,6 +391,9 @@ class Chat {
   String? summary;
   int summarized;
 
+  /// Whether the model learns what the person saved about themselves.
+  bool usesMemory;
+
   Json toRow() => {
     'id': id,
     'title': title,
@@ -402,6 +406,7 @@ class Chat {
     'pinned': isPinned ? 1 : 0,
     'summary': summary,
     'summarized': summarized,
+    'memory': usesMemory ? 1 : 0,
   };
 
   factory Chat.fromRow(Json r) => Chat(
@@ -418,6 +423,7 @@ class Chat {
     isPinned: r['pinned'] == 1,
     summary: r['summary'] as String?,
     summarized: r['summarized'] as int,
+    usesMemory: r['memory'] != 0,
   );
 }
 

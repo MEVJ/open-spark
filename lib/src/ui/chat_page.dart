@@ -16,6 +16,7 @@ import 'app.dart';
 import 'attachment_view.dart';
 import 'context_ring.dart';
 import 'history_drawer.dart';
+import 'memory_page.dart';
 import 'message_view.dart';
 import 'model_sheet.dart';
 import 'presets.dart';
@@ -160,7 +161,13 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ],
               ),
-              const Section(children: [ResearchTile()]),
+              Section(
+                children: [
+                  const ResearchTile(),
+                  if (AppScope.of(context, listen: false).memory.isOn)
+                    const MemoryTile(),
+                ],
+              ),
             ],
           ),
         ),
