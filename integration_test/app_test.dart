@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -229,6 +230,19 @@ void main() {
     await tester.tap(find.text('1 source'));
     await _waitFor(tester, find.text('A page about cats'));
     await _screenshot(tester, 'sources');
+
+    // A model that never stops asking for tools still has to answer.
+    state.newChat();
+    unawaited(state.send('never stop'));
+    await _waitFor(tester, find.text('Allow Look up?'));
+    await tester.tap(find.text('This reply'));
+    await _waitFor(
+      tester,
+      find.textContaining('You have used all tool calls', findRichText: true),
+    );
+    expect(find.text('Used Look up · 12 times'), findsOne);
+    expect(find.textContaining('tool_call>', findRichText: true), findsNothing);
+    expect(state.isBusy, isFalse);
 
     // Draws charts and the weather, also when the numbers are shown.
     state.newChat();
@@ -634,10 +648,20 @@ Future<HttpServer> _startServer(
       response.headers.set('content-type', 'text/event-stream');
       final tools = json['tools'] as List?;
       final messages = json['messages']! as List;
+      final neverStops = messages.any(
+        (m) => (m as Map)['content'] == 'never stop',
+      );
+      // Like a real model that wasn't told that the tools are gone.
+      final writesCall =
+          neverStops &&
+          tools == null &&
+          requests[requests.length - 2]['tools'] != null;
       final wantsTool =
           tools != null &&
-          messages.any((m) => (m as Map)['content'] == 'use the tool') &&
-          messages.where((m) => (m as Map)['role'] == 'tool').length < 2;
+          (neverStops ||
+              messages.any((m) => (m as Map)['content'] == 'use the tool') &&
+                  messages.where((m) => (m as Map)['role'] == 'tool').length <
+                      2);
       for (final delta in [
         if (wantsTool)
           {
@@ -654,7 +678,13 @@ Future<HttpServer> _startServer(
           }
         else ...[
           {'reasoning_content': 'Thinking it over.'},
-          if ('$text'.startsWith('Write a preset'))
+          if (writesCall)
+            {
+              'content':
+                  'Let me look.<tool_call>\n<function=look_up>\n'
+                  '</function>\n</tool_call>',
+            }
+          else if ('$text'.startsWith('Write a preset'))
             {
               'content':
                   '{"name": "Blog writer", "instructions": "Be brief.", '

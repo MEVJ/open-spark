@@ -89,7 +89,13 @@ class AppState extends ChangeNotifier {
   final Set<String> _withoutHint = {};
 
   /// Stops a confused model from calling tools forever.
-  static const _maxToolRounds = 8;
+  static const _maxToolRounds = 12;
+
+  /// Without this, models go on asking for tools that are no longer there.
+  static const _answerNow =
+      'You have used all tool calls for this answer, so no tool can be called '
+      'any more. Give the complete answer now from what you have, and say what '
+      'you could not find out.';
 
   /// Whether the calculator and clock may be used.
   bool builtInToolsOn = false;
@@ -1294,15 +1300,31 @@ class AppState extends ChangeNotifier {
         }
       }
       final toolKey = '${provider.id}|$model';
+      var mustAnswer = false, toldToAnswer = false, askedAgain = false;
       for (var round = 0; !cancel.isCancelled; round++) {
         // Long tool results could otherwise fill the context during a reply.
         if (round > 0 && limit != null) {
           shorten(history, (limit * 0.8).round(), toolsOnly: true);
         }
         final fromServers = toolsTurnedOn(toolServers);
+        if (round == _maxToolRounds) mustAnswer = true;
+        if (mustAnswer && !toldToAnswer) {
+          toldToAnswer = true;
+          // Some models refuse two user messages in a row.
+          final last = history.last.role == 'user'
+              ? history.removeLast()
+              : null;
+          history.add(
+            ApiMessage(
+              'user',
+              [?last?.text, _answerNow].join('\n\n'),
+              images: last?.images ?? const [],
+            ),
+          );
+        }
         final offerTools =
             (builtInToolsOn || fromServers.isNotEmpty) &&
-            round < _maxToolRounds &&
+            !mustAnswer &&
             !_withoutTools.contains(toolKey);
         final calls = <int, ToolCall>{};
         final textBefore = reply.text.length;
@@ -1390,7 +1412,25 @@ class AppState extends ChangeNotifier {
           _withoutTools.add(toolKey);
           continue;
         }
-        if (calls.isEmpty || cancel.isCancelled) break;
+        if (cancel.isCancelled) break;
+        final written = reply.text.substring(textBefore);
+        final parts = splitThinking(written);
+        if (calls.isEmpty) {
+          if (!writesToolCall(written)) break;
+          if (askedAgain) {
+            if (parts.answer.isEmpty) {
+              reply.error =
+                  'The model only asked for more tools and gave no answer.';
+            }
+            break;
+          }
+          // It asked for a tool where none could be called.
+          askedAgain = mustAnswer = true;
+          reply
+            ..reasoning += parts.thinking
+            ..text = reply.text.substring(0, textBefore);
+          continue;
+        }
 
         final made = [
           for (final (i, call) in calls.values.indexed)
@@ -1398,18 +1438,19 @@ class AppState extends ChangeNotifier {
                 ? call.join(ToolCall(id: 'call_${round}_$i'))
                 : call,
         ];
-        history.add(
-          ApiMessage(
-            'assistant',
-            splitThinking(reply.text.substring(textBefore)).answer,
-            toolCalls: made,
-          ),
-        );
+        history.add(ApiMessage('assistant', parts.answer, toolCalls: made));
         // Tidy inline thinking now; the next round may think again.
-        final parts = splitThinking(reply.text.substring(textBefore));
+        // A remark such as "Let me look that up" belongs there as well.
+        final isRemark = parts.answer.length < 400;
         reply
-          ..reasoning += parts.thinking
-          ..text = reply.text.substring(0, textBefore) + parts.answer;
+          ..reasoning = [
+            reply.reasoning.trim(),
+            parts.thinking,
+            if (isRemark) parts.answer,
+          ].where((t) => t.isNotEmpty).map((t) => '$t\n\n').join()
+          ..text =
+              reply.text.substring(0, textBefore) +
+              (isRemark ? '' : '${parts.answer}\n\n');
         // Waiting for a tool or the user says nothing about the model's speed.
         clock.stop();
         for (final call in made) {

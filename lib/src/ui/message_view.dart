@@ -182,7 +182,7 @@ class AssistantMessage extends StatelessWidget {
     final thinking = [
       message.reasoning,
       parts.thinking,
-    ].where((t) => t.isNotEmpty).join('\n\n');
+    ].where((t) => t.isNotEmpty).join('\n\n').trim();
     final calls = [
       for (final t in message.tools)
         if (t.name != projectFilesStep) t,
