@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/thinking.dart';
+import '../data/memory.dart';
 import '../data/models.dart';
 import '../data/voice.dart';
 import '../data/plain.dart';
@@ -15,6 +16,7 @@ import 'app.dart';
 import 'attachment_view.dart';
 import 'copy_button.dart';
 import 'link.dart';
+import 'memory_page.dart';
 import 'markdown_view.dart';
 import 'question_card.dart';
 
@@ -242,7 +244,7 @@ class AssistantMessage extends StatelessWidget {
     final state = AppScope.of(context);
     final colors = Theme.of(context).colorScheme;
     final parts = splitThinking(message.text);
-    final answer = parts.answer;
+    final answer = splitMemory(parts.answer).answer;
     final split = answerOf(message);
     final question = isGenerating ? null : questionOf(message);
     final thinking = [
@@ -251,7 +253,7 @@ class AssistantMessage extends StatelessWidget {
     ].where((t) => t.isNotEmpty).join('\n\n').trim();
     final calls = [
       for (final t in message.tools)
-        if (t.name != projectFilesStep) t,
+        if (t.name != projectFilesStep && t.name != memoryStep) t,
     ];
     final activeTool = isGenerating ? state.activeTool : null;
 
@@ -340,6 +342,9 @@ class AssistantMessage extends StatelessWidget {
                 ],
               ),
             ),
+          if (!isGenerating)
+            for (final step in message.tools)
+              if (step.name == memoryStep) SuggestionRow(message, step),
           if (!isGenerating)
             Transform.translate(
               // Lines the first icon up with the text above it.

@@ -11,6 +11,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_spark/main.dart' as app;
 import 'package:open_spark/src/data/attachments.dart';
+import 'package:open_spark/src/data/memory.dart';
 import 'package:open_spark/src/data/models.dart';
 import 'package:open_spark/src/data/voice.dart';
 import 'package:open_spark/src/platform.dart';
@@ -18,6 +19,7 @@ import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
 import 'package:open_spark/src/ui/markdown_view.dart';
+import 'package:open_spark/src/ui/memory_page.dart';
 import 'package:open_spark/src/ui/question_card.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
@@ -591,6 +593,89 @@ void main() {
     expect(tester.takeException(), isNull);
     state.newChat();
 
+    // What the person saves about themselves reaches every chat.
+    String told() => '${(requests.last['messages']! as List).first}';
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const MemoryPage()));
+    await _waitFor(tester, find.text('Use memory'));
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(MemoryPage),
+        matching: find.byType(EditableText),
+      ),
+      'I live in Singapore.',
+    );
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Add'));
+    await tester.tap(find.text('Add'));
+    await _waitFor(tester, find.text('Remember'));
+    await tester.enterText(find.byType(EditableText).last, 'Likes trains.');
+    await tester.tap(find.text('Save'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('Likes trains'), findsOne);
+    navigator.pop();
+    await _hold(tester, const Duration(seconds: 1));
+
+    // The model suggests, and only a tap saves.
+    await state.send('I have a cat. Suggest something.');
+    await _hold(tester);
+    expect(told(), contains('I live in Singapore.\n- Likes trains'));
+    expect(state.current!.messages!.last.text, 'Lovely!');
+    expect(find.textContaining('facts'), findsNothing);
+    expect(state.memory.facts, ['Likes trains']);
+    await _screenshot(tester, 'memory-ask');
+    await tester.tap(find.text('Save'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.memory.facts, ['Likes trains', 'Has a cat']);
+    await tester.tap(find.text('Undo'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.memory.facts, ['Likes trains']);
+    expect(find.byType(SuggestionRow), findsNothing);
+    // A no counts for other chats too.
+    state.newChat();
+    await state.send('I have a cat. Suggest something.');
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.byType(SuggestionRow), findsNothing);
+    // Asking for it is enough.
+    state.newChat();
+    await state.send('Remember that I have a bike. Suggest something.');
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.memory.facts, ['Likes trains', 'Has a bike']);
+    expect(find.text('Undo'), findsOne);
+    // But not if a file could have put it there.
+    state.newChat();
+    await state.send(
+      'Remember this. I have a boat. Suggest something.',
+      attachments: [Attachment.text('a.txt', 'Has a boat')],
+    );
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.memory.facts, ['Likes trains', 'Has a bike']);
+    expect(find.text('Save'), findsOne);
+
+    // A chat can do without.
+    state.newChat();
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Add photos or files'));
+    await _waitFor(tester, find.byType(MemoryTile));
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byType(MemoryTile));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(state.usesMemory, isFalse);
+    expect(find.text('This chat knows nothing about you'), findsOne);
+    await tester.tapAt(const Offset(20, 60));
+    await _hold(tester, const Duration(seconds: 1));
+    await state.send('I have a dog. Suggest something.');
+    await _hold(tester, const Duration(seconds: 1));
+    expect(told(), isNot(contains('Singapore')));
+    expect(find.byType(SuggestionRow), findsNothing);
+    expect(state.current!.usesMemory, isFalse);
+    state.newChat();
+    expect(state.usesMemory, isTrue);
+    await state.saveMemory(const Memory());
+    expect(tester.takeException(), isNull);
+
     // A project's instructions and files go along with each question.
     await state.saveProject(
       const Project(id: 'p', name: 'House move', instructions: 'Be kind.'),
@@ -615,9 +700,6 @@ void main() {
     expect(tester.takeException(), isNull);
     await _screenshot(tester, 'project-chat');
     final context = tester.element(find.byType(Navigator).first);
-    final navigator = tester.state<NavigatorState>(
-      find.byType(Navigator).first,
-    );
     expect(context.mounted, isTrue);
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => const ProjectPage(id: 'p')),
@@ -933,6 +1015,12 @@ Future<HttpServer> _startServer(
                   'One thing first.\n\n```question\n'
                   '{"question":"What matters most to you?","options":'
                   '["Lowest price","Best condition","Longest warranty"]}\n```',
+            }
+          else if (RegExp(r'I have a (\w+)\. Suggest').firstMatch('$text')
+              case final thing?)
+            {
+              'content':
+                  'Lovely!\n\n```memory\n{"facts":["Has a ${thing[1]}"]}\n```',
             }
           else if ('$text'.startsWith('Write a preset'))
             {

@@ -53,31 +53,37 @@ The pictures follow the light or dark theme of your GitHub page. The
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chat-dark.webp"><img src="docs/phone/chat-light.webp" width="250" alt="Code you can copy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/models-dark.webp"><img src="docs/phone/models-light.webp" width="250" alt="Model and effort"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/presets-dark.webp"><img src="docs/phone/presets-light.webp" width="250" alt="Presets"></picture> |
 
-### 3. Let your model write a preset
+### 3. Tell it about you once
+
+| Known in every chat | It asks before it remembers |
+|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/memory-dark.webp"><img src="docs/phone/memory-light.webp" width="250" alt="Known in every chat"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/memory-ask-dark.webp"><img src="docs/phone/memory-ask-light.webp" width="250" alt="It asks before it remembers"></picture> |
+
+### 4. Let your model write a preset
 
 | Say what you want | Adjust the steps | They run one by one |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/preset-wish-dark.webp"><img src="docs/phone/preset-wish-light.webp" width="250" alt="Say what you want"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/preset-draft-dark.webp"><img src="docs/phone/preset-draft-light.webp" width="250" alt="Adjust the steps"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/preset-steps-dark.webp"><img src="docs/phone/preset-steps-light.webp" width="250" alt="They run one by one"></picture> |
 
-### 4. Add files, get charts
+### 5. Add files, get charts
 
 | Ask about a photo | Charts | Weather |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/photo-dark.webp"><img src="docs/phone/photo-light.webp" width="250" alt="Ask about a photo"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/chart-dark.webp"><img src="docs/phone/chart-light.webp" width="250" alt="Charts"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/weather-dark.webp"><img src="docs/phone/weather-light.webp" width="250" alt="Weather"></picture> |
 
-### 5. Keep work together
+### 6. Keep work together
 
 | A project with its files | Answers from your files | Projects and chats |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/project-dark.webp"><img src="docs/phone/project-light.webp" width="250" alt="A project with its files"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/project-chat-dark.webp"><img src="docs/phone/project-chat-light.webp" width="250" alt="Answers from your files"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/history-dark.webp"><img src="docs/phone/history-light.webp" width="250" alt="Projects and chats"></picture> |
 
-### 6. Give it tools, on your terms
+### 7. Give it tools, on your terms
 
 | You decide what is sent | Sources you can check | Permission for each tool |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/permission-dark.webp"><img src="docs/phone/permission-light.webp" width="250" alt="You decide what is sent"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/sources-dark.webp"><img src="docs/phone/sources-light.webp" width="250" alt="Sources you can check"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tools-dark.webp"><img src="docs/phone/tools-light.webp" width="250" alt="Permission for each tool"></picture> |
 
-### 7. Give it bigger questions
+### 8. Give it bigger questions
 
 | Research with a report | It asks when it needs to know |
 |:---:|:---:|
@@ -87,7 +93,7 @@ The pictures follow the light or dark theme of your GitHub page. The
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/tasks-dark.webp"><img src="docs/phone/tasks-light.webp" width="250" alt="Tasks at a time of day"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/task-dark.webp"><img src="docs/phone/task-light.webp" width="250" alt="Choose what each may use"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/phone/change-dark.webp"><img src="docs/phone/change-light.webp" width="250" alt="Changes always ask"></picture> |
 
-### 8. Keep it yours
+### 9. Keep it yours
 
 | Privacy and app lock | Encrypted backup | Usage |
 |:---:|:---:|:---:|
@@ -121,6 +127,16 @@ The pictures follow the light or dark theme of your GitHub page. The
 - App lock with your face, fingerprint or device code (not on Linux). Turn it on
   right on the first screen, or later in **Settings**
 - Light and dark themes that follow the device unless you choose
+
+**Memory**
+- Write once where you live, which units and currency you use and how you like
+  your answers, in **Settings → Memory**. Every chat, research and scheduled task
+  then knows it, with any model
+- When you mention something lasting in a chat, your model can suggest to
+  remember it. A tap on **Save** keeps it. If you start your message with
+  "Remember that…", the app may save it right away, with an **Undo**
+- See, change or delete everything on one page, turn memory off, or start a chat
+  without it under **+**
 
 **Models**
 - Several servers side by side, each with a URL and an optional API key
@@ -178,7 +194,7 @@ The pictures follow the light or dark theme of your GitHub page. The
   model that accepts images. Text is read from Word files on the device
 
 **Backup**
-- One encrypted file with your chats, projects, presets, settings, servers and
+- One encrypted file with your chats, projects, memory, presets, settings, servers and
   API keys, to keep or to move to a new device. Only your password opens it
 - Restore it in **Settings** or on the app's first screen
 
@@ -198,6 +214,8 @@ See the [privacy policy](PRIVACY.md). In short:
 - Chats, attached files and usage are kept in SQLite on the device. Chats that you
   don't pin are deleted after 30 days without activity. Projects and their files
   stay until you delete them.
+- Memory holds only what you wrote or agreed to. It stays on the device and goes
+  to your model server with your messages.
 - Speech is never sent anywhere. The app uses only recognition and voices that
   run on the device.
 - Backups are encrypted with your password (Argon2id and ChaCha20-Poly1305).

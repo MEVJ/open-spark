@@ -105,6 +105,10 @@ void main() {
     final updated = await AppDatabase.open(databaseFactoryFfi, path: path);
     expect((await updated.chats()).single.isPinned, isFalse);
     expect((await updated.chats()).single.summarized, 0);
+    final upgraded = (await updated.chats()).single;
+    expect(upgraded.usesMemory, isTrue);
+    await updated.putChat(upgraded..usesMemory = false);
+    expect((await updated.chats()).single.usesMemory, isFalse);
     final step = Message(
       isUser: true,
       text: 'Plan',

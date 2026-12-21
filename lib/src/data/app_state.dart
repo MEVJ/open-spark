@@ -18,6 +18,7 @@ import 'database.dart';
 import 'export.dart';
 import 'backup.dart';
 import 'context.dart';
+import 'memory.dart';
 import 'models.dart';
 import 'passages.dart';
 import 'preset_draft.dart';
@@ -137,6 +138,14 @@ class AppState extends ChangeNotifier {
 
   Chat? _running;
 
+  /// What the person wants every model to know.
+  Memory memory = const Memory();
+  bool _newChatUsesMemory = true;
+  bool get usesMemory => current?.usesMemory ?? _newChatUsesMemory;
+
+  /// Not asked again until the app closes.
+  final Set<String> _declined = {};
+
   /// Whether the next message starts a research.
   bool researchNext = false;
 
@@ -202,6 +211,9 @@ class AppState extends ChangeNotifier {
         ThemeMode.values.asNameMap()[await _db.setting('theme')] ??
         ThemeMode.system;
     appLock = await _db.setting('lock') == 'on';
+    memory = Memory.fromJson(
+      (jsonDecode(await _db.setting('memory') ?? '{}') as Map).cast(),
+    );
     // Last time's results, so the options are there before the server answers.
     final cards = jsonDecode(await _db.setting('cards') ?? '{}') as Map;
     for (final MapEntry(:key, :value) in cards.entries) {
@@ -746,6 +758,86 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> saveMemory(Memory value) async {
+    memory = value;
+    notifyListeners();
+    await _db.putSetting('memory', jsonEncode(value));
+  }
+
+  /// For the open chat, or the one about to start.
+  Future<void> setUsesMemory(bool value) async {
+    _newChatUsesMemory = value;
+    final chat = current;
+    chat?.usesMemory = value;
+    notifyListeners();
+    if (chat != null) await _db.putChat(chat);
+  }
+
+  /// Saves what the model suggested to remember, or drops it again.
+  Future<void> answerSuggestion(
+    Message message,
+    ToolStep step,
+    bool yes,
+  ) async {
+    final chat = current;
+    final at = message.tools.indexOf(step);
+    final position = chat?.messages?.indexOf(message) ?? -1;
+    if (chat == null || at < 0 || position < 0) return;
+    final suggestion = Suggestion.of(step);
+    if (yes) {
+      message.tools[at] = suggestion.saved.toStep();
+      await saveMemory(
+        memory.withFact(suggestion.fact, replaces: suggestion.replaces),
+      );
+    } else {
+      message.tools.removeAt(at);
+      _declined.add(declinedKey(suggestion.fact));
+      if (suggestion.isSaved) {
+        await saveMemory(switch (suggestion.replaces) {
+          final old? => memory.withFact(old, replaces: suggestion.fact),
+          null => memory.without(suggestion.fact),
+        });
+      }
+      notifyListeners();
+    }
+    if (chats.contains(chat)) await _db.putMessage(chat.id, position, message);
+  }
+
+  /// Moves what the model suggests to remember out of its answer.
+  void _takeSuggestions(Chat chat, List<Message> before, Message reply) {
+    final answer = splitThinking(reply.text).answer;
+    final split = splitMemory(answer);
+    if (split.answer == answer) return;
+    final start = reply.text.lastIndexOf(answer);
+    if (start < 0) return;
+    reply.text = reply.text.substring(0, start) + split.answer;
+    if (isUnattended || !memory.isOn || !chat.usesMemory) return;
+    // Without asking only if the person said so, and if the model has read
+    // nothing else in this chat that could have put words into its mouth.
+    final isWish =
+        asksToRemember(before.lastWhere((m) => m.isUser).text) &&
+        [...before, reply].every(
+          (m) =>
+              m.attachments.isEmpty &&
+              m.tools.every((t) => t.name == memoryStep),
+        );
+    final open = {
+      for (final m in before)
+        for (final t in m.tools)
+          if (t.name == memoryStep) declinedKey(t.result),
+    };
+    for (final s in worthAsking(
+      split.found,
+      memory,
+      declined: {..._declined, if (!isWish) ...open},
+    )) {
+      reply.tools.add((isWish ? s.saved : s).toStep());
+      if (isWish) {
+        unawaited(saveMemory(memory.withFact(s.fact, replaces: s.replaces)));
+      }
+    }
+  }
+
   void setAppLock(bool value) {
     appLock = value;
     _db.putSetting('lock', value ? 'on' : 'off');
@@ -1008,6 +1100,7 @@ class AppState extends ChangeNotifier {
     _presetId = null;
     current = null;
     researchNext = false;
+    _newChatUsesMemory = true;
     _newChatProject = project?.id;
     notifyListeners();
   }
@@ -1076,6 +1169,7 @@ class AppState extends ChangeNotifier {
         updatedAt: DateTime.now(),
         messages: [],
         projectId: project?.id,
+        usesMemory: _newChatUsesMemory,
       );
       chats.add(chat);
       current = chat;
@@ -1451,6 +1545,19 @@ class AppState extends ChangeNotifier {
   }
 
   /// Returns whether the reply is complete.
+  /// For models that take no instructions.
+  static List<ApiMessage> _withNote(List<ApiMessage> history, String? note) {
+    final at = history.indexWhere((m) => m.role == 'user');
+    if (note == null || at < 0) return history;
+    final first = history[at];
+    return [...history]
+      ..[at] = ApiMessage(
+        'user',
+        '$note\n\n${first.text}',
+        images: first.images,
+      );
+  }
+
   Future<bool> _generate(Chat chat, List<Message> messages) async {
     final provider = providers
         .where((p) => p.id == chat.selection.providerId)
@@ -1508,6 +1615,7 @@ class AppState extends ChangeNotifier {
         }
       }
       final toolKey = '${provider.id}|$model';
+      final asked = earlier.where((m) => m.isUser).lastOrNull;
       var mustAnswer = false, toldToAnswer = false, askedAgain = false;
       for (var round = 0; !cancel.isCancelled; round++) {
         // Long tool results could otherwise fill the context during a reply.
@@ -1533,11 +1641,14 @@ class AppState extends ChangeNotifier {
         final offerTools =
             (builtInToolsOn || fromServers.isNotEmpty) &&
             !mustAnswer &&
-            !needsNoTools(earlier.where((m) => m.isUser).lastOrNull?.step) &&
+            !needsNoTools(asked?.step) &&
             !_withoutTools.contains(toolKey);
         final calls = <int, ToolCall>{};
         final textBefore = reply.text.length;
+        final knows = memory.isOn && chat.usesMemory;
+        final takesSystem = !_withoutHint.contains(toolKey);
         final system = [
+          if (knows && takesSystem) ?memory.note,
           if (project != null && project.instructions.isNotEmpty)
             project.instructions,
           if (instructions.isNotEmpty) instructions,
@@ -1545,6 +1656,7 @@ class AppState extends ChangeNotifier {
             if (fromServers.isNotEmpty) sourcesHint,
             cardHint,
             isUnattended ? _unattendedHint(DateTime.now()) : questionHint,
+            if (knows && !isUnattended && asked?.step == null) memoryHint,
           ],
         ].join('\n\n');
         try {
@@ -1552,7 +1664,10 @@ class AppState extends ChangeNotifier {
             model: model,
             messages: [
               if (system.isNotEmpty) ApiMessage('system', system),
-              ...history,
+              if (knows && !takesSystem)
+                ..._withNote(history, memory.note)
+              else
+                ...history,
             ],
             tools: [
               if (offerTools && builtInToolsOn)
@@ -1684,6 +1799,7 @@ class AppState extends ChangeNotifier {
     } on ApiException catch (e) {
       reply.error = e.message;
     } finally {
+      _takeSuggestions(chat, messages.sublist(0, position), reply);
       client.close();
       for (final c in toolClients.values) {
         unawaited(c.close());

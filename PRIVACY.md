@@ -16,6 +16,8 @@ crash reporting, and the developer receives no data from it.
   chat.
 - Your projects with their instructions and the text of their files, until you
   delete them.
+- What you write about yourself under **Memory**, and what you let the app
+  remember, until you delete it.
 - The addresses and names of the model servers and tool servers you add, the
   list of tools they offer, your presets and settings.
 - API keys, in your system's protected storage.
@@ -30,12 +32,14 @@ send a message, it sends the model server the message, earlier messages in the c
 and files, your preset and your API key. In a project it also sends the
 project's instructions and the parts of its files that fit your question. PDF
 pages and photos that you add to a project are sent to the model server you
-chose, which turns them into text. Whoever runs the server can read this,
+chose, which turns them into text. If you use memory, what it holds goes along
+with each message, unless you turn it off for that chat. Whoever runs the server can read this,
 and their own privacy policy applies.
 
 Tools from tool servers are off until you turn them on. When the model uses
 one, the app sends that tool server what the model wrote for it, which can
-include parts of your chat, and your key for that server. With **Ask first** you
+include parts of your chat or of what the memory says about you, and your key for
+that server. With **Ask first** you
 see this before it is sent. The result goes to your model server. Tools can pass
 data on, for example to a search engine. To suggest tools, the app may also ask
 the model servers you added whether they offer any.
