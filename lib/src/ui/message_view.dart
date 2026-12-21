@@ -179,6 +179,7 @@ class AssistantMessage extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final parts = splitThinking(message.text);
     final answer = parts.answer;
+    final split = answerOf(message);
     final thinking = [
       message.reasoning,
       parts.thinking,
@@ -228,9 +229,9 @@ class AssistantMessage extends StatelessWidget {
                 ],
               ),
             ),
-          if (answer.isNotEmpty) SelectionArea(child: MarkdownView(answer)),
-          if (!isGenerating && answer.isNotEmpty && message.tools.isNotEmpty)
-            SourcesView(message),
+          if (answer.isNotEmpty)
+            SelectionArea(child: MarkdownView(split.answer)),
+          if (!isGenerating && answer.isNotEmpty) SourcesView(message),
           if (message.error case final error?)
             Container(
               margin: const EdgeInsets.only(top: 8),
@@ -263,7 +264,7 @@ class AssistantMessage extends StatelessWidget {
                 children: [
                   if (answer.isNotEmpty)
                     CopyButton(answer, tooltip: 'Copy reply'),
-                  if (answer.isNotEmpty) ReadAloudButton(message, answer),
+                  if (answer.isNotEmpty) ReadAloudButton(message, split.answer),
                   if (isLast)
                     IconButton(
                       tooltip: 'Try again',
@@ -498,12 +499,15 @@ class SourcesView extends StatefulWidget {
 
 class _SourcesViewState extends State<SourcesView> {
   late final _sources = sourcesOf(widget.message);
+
+  /// What the model named without a link.
+  late final _listed = answerOf(widget.message).listed;
   bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final sources = _sources;
-    if (sources.isEmpty) return const SizedBox.shrink();
+    if (sources.isEmpty && _listed.isEmpty) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
     final grey = colors.onSurfaceVariant;
     final sites = {for (final s in sources) s.site};
@@ -527,9 +531,11 @@ class _SourcesViewState extends State<SourcesView> {
                   children: [
                     Icon(Icons.public_rounded, size: 18, color: grey),
                     Text(
-                      sources.length == 1
-                          ? '1 source'
-                          : '${sources.length} sources',
+                      switch (sources.length) {
+                        0 => 'Sources',
+                        1 => '1 source',
+                        final n => '$n sources',
+                      },
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -552,6 +558,11 @@ class _SourcesViewState extends State<SourcesView> {
                 ),
               ),
             ),
+            if (_open && sources.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: SelectionArea(child: MarkdownView(_listed)),
+              ),
             if (_open)
               for (final (i, s) in sources.indexed) ...[
                 const Divider(height: 1),

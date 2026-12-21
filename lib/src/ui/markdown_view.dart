@@ -38,7 +38,7 @@ class MarkdownView extends StatelessWidget {
         autoAddDividerLineAfterH1: false,
       ),
       child: GptMarkdown(
-        text,
+        fenceCards(text),
         style: body,
         styleSheet: GptMarkdownStyleSheet(
           inlineCode: InlineCodeStyle(

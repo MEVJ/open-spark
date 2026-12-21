@@ -17,6 +17,7 @@ import 'package:open_spark/src/platform.dart';
 import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
+import 'package:open_spark/src/ui/markdown_view.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
@@ -243,6 +244,34 @@ void main() {
     expect(find.text('Used Look up · 12 times'), findsOne);
     expect(find.textContaining('tool_call>', findRichText: true), findsNothing);
     expect(state.isBusy, isFalse);
+
+    // Models sometimes forget the code block around a chart.
+    state.newChat();
+    await state.send(
+      '\n\nchart: {"type":"bar","title":"Phones","unit":"SGD","labels":'
+      '["A","B"],"series":[{"name":"Price","values":[438,498]}]}\n\nDone.',
+    );
+    await _hold(tester);
+    expect(find.byType(DataCard), findsOne);
+    expect(tester.takeException(), isNull);
+
+    // A list of sources that the model wrote belongs in the closed box.
+    state.newChat();
+    await state.send(
+      'Buy A.\n\n---\n\n## Sources\n\n'
+      '- Shop A, prices: https://shop.example/a\n'
+      '- Shop B: https://shop.example/b',
+    );
+    await _hold(tester);
+    expect(find.text('2 sources'), findsOne);
+    expect(
+      find.descendant(
+        of: find.byType(MarkdownView),
+        matching: find.textContaining('shop.example', findRichText: true),
+      ),
+      findsNothing,
+    );
+    await _screenshot(tester, 'written_sources');
 
     // Draws charts and the weather, also when the numbers are shown.
     state.newChat();

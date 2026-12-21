@@ -1,3 +1,4 @@
+import 'cards.dart';
 import 'passages.dart';
 
 /// Turns a reply into text that sounds right when read aloud, in parts that
@@ -5,7 +6,7 @@ import 'passages.dart';
 List<String> speakable(String markdown) {
   final lines = <String>[];
   String? fence;
-  for (final raw in markdown.split('\n')) {
+  for (final raw in fenceCards(markdown).split('\n')) {
     var line = raw.trim();
     final mark = RegExp(r'^(`{3,}|~{3,})').firstMatch(line)?[1];
     if (fence != null) {
