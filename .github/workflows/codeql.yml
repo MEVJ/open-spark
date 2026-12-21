@@ -60,7 +60,15 @@ jobs:
           category: /language:${{ matrix.language }}
           upload: never
           output: sarif
+      - name: Check that no Kotlin file was left out
+        if: matrix.language == 'java-kotlin'
+        run: |
+          for file in $(git ls-files 'android/*.kt'); do
+            grep -qF "\"$file\"" sarif/*.sarif || { echo "::error::$file was not scanned"; missing=1; }
+          done
+          exit ${missing:-0}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: sarif-${{ matrix.language }}
           path: sarif
