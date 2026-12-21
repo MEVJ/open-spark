@@ -223,7 +223,7 @@ void main() {
     await state.saveMemory(
       const Memory(
         about:
-            'I live in Singapore. Prices in SGD, metric units and short '
+            'I live in Miami. Prices in dollars, metric units and short '
             'answers, please.',
         facts: ['Works as a teacher', 'Prefers trains to cars'],
       ),
@@ -469,7 +469,7 @@ const _weather = '''
 Warm, with rain on most days. **Wednesday** is the best day to be outside.
 
 ```weather
-{"place":"Singapore","unit":"°C","now":{"time":"2026-12-20T10:00","temperature":28,"feels_like":32,"condition":"partly cloudy","humidity":78,"wind":"11 km/h"},"days":[{"date":"2026-12-20","low":25,"high":30,"condition":"showers","rain":70},{"date":"2026-12-21","low":24,"high":29,"condition":"thunderstorm","rain":90},{"date":"2026-12-22","low":24,"high":30,"condition":"rain","rain":80},{"date":"2026-12-23","low":25,"high":32,"condition":"clear","rain":15},{"date":"2026-12-24","low":25,"high":31,"condition":"partly cloudy","rain":35}]}
+{"place":"Miami","unit":"°C","now":{"time":"2026-12-20T10:00","temperature":28,"feels_like":32,"condition":"partly cloudy","humidity":78,"wind":"11 km/h"},"days":[{"date":"2026-12-20","low":25,"high":30,"condition":"showers","rain":70},{"date":"2026-12-21","low":24,"high":29,"condition":"thunderstorm","rain":90},{"date":"2026-12-22","low":24,"high":30,"condition":"rain","rain":80},{"date":"2026-12-23","low":25,"high":32,"condition":"clear","rain":15},{"date":"2026-12-24","low":25,"high":31,"condition":"partly cloudy","rain":35}]}
 ```
 ''';
 
@@ -516,11 +516,11 @@ Book a hut ahead and keep a spare day, since typhoons are common.
 const _rainy = '''
 Three ideas near you that stay dry:
 
-1. **Science Centre Singapore**: hands-on for both ages. Go early, it fills up.
-2. **National Museum**: the rainforest animation is great for a 5-year-old.
-3. **Den and film night at home**: blankets, torches and popcorn, S\$5 at most.
+1. **Frost Museum of Science**: hands-on for both ages. Go early, it fills up.
+2. **Miami Children's Museum**: pretend shops and boats, great for a 5-year-old.
+3. **Den and film night at home**: blankets, torches and popcorn, \$5 at most.
 
-All of them are easy to reach by MRT.
+Buy tickets online first, as everyone goes when it rains.
 
 ```memory
 {"facts": ["Has two kids, 5 and 8"]}
