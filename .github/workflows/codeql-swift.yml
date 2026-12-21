@@ -1,0 +1,64 @@
+name: Code scan of Swift
+
+# Apart from codeql.yml, as it needs a Mac, which GitHub is often short of. Pull
+# requests that don't touch Swift go without it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ios/**
+      - macos/**
+      - pubspec.lock
+      - .github/workflows/codeql-swift.yml
+  schedule:
+    - cron: '53 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: scan-swift-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan:
+    name: scan (swift)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Prepare the iPhone and Mac projects
+        run: |
+          flutter pub get
+          flutter precache --ios --macos
+          flutter build ios --simulator --debug --config-only
+          flutter build macos --debug --config-only
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+      - name: Compile the Swift code
+        run: |
+          for system in ios macos; do
+            sdk=$([ $system = ios ] && echo iphonesimulator || echo macosx)
+            xcodebuild build -workspace $system/Runner.xcworkspace -scheme Runner \
+              -configuration Debug -sdk $sdk -derivedDataPath "$RUNNER_TEMP/$system" \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+              COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO -quiet
+          done
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:swift
+          upload: never
+          output: sarif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sarif-swift
+          path: sarif
