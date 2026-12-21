@@ -12,7 +12,7 @@
 <style>
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(inter-Regular.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(inter-SemiBold.woff2) format("woff2")}
-:root{color-scheme:light dark;--bg:light-dark(#f3f6f5,#0d1213);--card:light-dark(#fff,#151b1d);--well:light-dark(#eaf1ef,#1c2426);--ink:light-dark(#14191a,#eef2f1);--dim:light-dark(#4d5a59,#a9b5b3);--line:light-dark(#dce5e3,#273032);--brand:light-dark(#0f766e,#5fcdb9);--on:light-dark(#fff,#06221f);--tint:light-dark(#d9efeb,#153a36);--blue:light-dark(#1f77d9,#5a9ff0);--orange:light-dark(#e0632a,#f08a55);--lift:light-dark(0 1px 2px #0d2b2710,0 1px 0 #ffffff08 inset),light-dark(0 10px 30px -12px #0d2b2724,0 0 0 #0000)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f5,#0d1213);--card:light-dark(#fff,#151b1d);--well:light-dark(#eaf1ef,#1c2426);--ink:light-dark(#14191a,#eef2f1);--dim:light-dark(#4d5a59,#a9b5b3);--line:light-dark(#dce5e3,#273032);--brand:light-dark(#0f766e,#5fcdb9);--on:light-dark(#fff,#06221f);--tint:light-dark(#d9efeb,#153a36);--blue:light-dark(#01907e,#38b2a2);--orange:light-dark(#d46a34,#ca653c);--lift:light-dark(0 1px 2px #0d2b2710,0 1px 0 #ffffff08 inset),light-dark(0 10px 30px -12px #0d2b2724,0 0 0 #0000)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -130,7 +130,7 @@ nav .btn{min-height:42px;padding:6px 18px;border-radius:12px;color:var(--on)}
 footer{border-top:1px solid var(--line);margin-top:clamp(56px,7.5vw,112px);padding:32px max(5vw,20px);font-size:16px}
 footer .in{display:flex;flex-wrap:wrap;gap:10px 28px}
 footer span{margin-right:auto;color:var(--dim)}
-@media(max-width:1000px){.bento,.facts,.get{grid-template-columns:repeat(2,minmax(0,1fr))}.bento .card:last-child,.three .card:last-child{grid-column:1/-1}.step{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.bento,.facts,.get{grid-template-columns:repeat(2,minmax(0,1fr))}.three .card:last-child{grid-column:1/-1}.step{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
 nav .hide{display:none}
 .hero .more{display:table;margin:18px auto 0}
@@ -177,6 +177,9 @@ nav .hide{display:none}
 <ul class="bento">
 <li class="card wide"><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="m7 14 4-4 3 3 5-6"/></svg><h3>Numbers become charts</h3><p>When an answer is full of numbers, the app draws a line, bar or pie chart. Weather gets a card of its own.</p></div><div class="art" aria-hidden="true"><div class="mini"><div class="key"><b>Electricity use</b><span><i class="a"></i>2025</span><span><i class="b"></i>2026</span></div><svg class="plot" viewBox="0 0 520 170" preserveAspectRatio="none"><path class="grid" d="M0 20h520M0 65h520M0 110h520M0 155h520"/><path class="la" d="M0 95 47 103 94 78 141 62 188 42 236 33 283 36 330 41 378 57 425 72 472 86 520 66"/><path class="lb" d="M0 97 47 106 94 86 141 74 188 71 236 116 283 121 330 125 378 132 425 134 472 139 520 128"/></svg><div class="mon"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Dec</span></div></div></div></li>
 <li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg><h3>Presets that work in steps</h3><p>Say what you want, and your model writes the preset.</p></div><div class="art" aria-hidden="true"><ol class="mini run"><li class="ok"><i></i>Search the market</li><li class="ok"><i></i>Compare prices</li><li class="now"><i></i>Check the sellers</li><li class=""><i></i>Recommend one</li></ol></div></li>
+<li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></svg><h3>It knows you</h3><p>Say once where you live and what you like. Every model you run then knows it.</p></div><div class="art" aria-hidden="true"><div class="mini tl"><div><span>Works as a teacher</span></div><div><span>Prefers trains to cars</span></div><div><span>Has two kids?</span><em class="on">Save</em></div></div></div></li>
+<li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg><h3>Research for big questions</h3><p>Your model plans, searches in rounds and writes a report with its sources.</p></div><div class="art" aria-hidden="true"><ol class="mini run"><li class="ok"><i></i>Plan five questions</li><li class="ok"><i></i>Search for each</li><li class="now"><i></i>Write the report</li></ol></div></li>
+<li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></svg><h3>Tasks at a time of day</h3><p>A news summary every morning, for example. On Android also while the app is closed.</p></div><div class="art" aria-hidden="true"><div class="mini tl"><div><span>Morning news</span><em class="on">07:00</em></div><div><span>Dinner ideas</span><em class="on">Sat 10:00</em></div><div><span>Phone prices</span><em class="on">Sun 18:00</em></div></div></div></li>
 <li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.600a2 2 0 0 0 2.900 2.900l5.100-5.100a4 4 0 0 0 5-5.400L14.500 11.500l-2-2z"/></svg><h3>Tools, on your terms</h3><p>Connect any MCP tool server. Every tool is off until you turn it on.</p></div><div class="art" aria-hidden="true"><div class="mini tl"><div><span>Web search</span><em class="on">Ask first</em></div><div><span>Read web page</span><em class="on">Always</em></div><div><span>Send email</span><em>Off</em></div></div></div></li>
 <li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><h3>Projects with your files</h3><p>Chats that share instructions and files. Answers show which files they used.</p></div><div class="art" aria-hidden="true"><div class="mini files"><span>lease.pdf</span><span>quotes.docx</span><span>floor-plan.jpg</span><span>notes.txt</span></div></div></li>
 <li class="card "><div class="say"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg><h3>Lock the phone, it goes on</h3><p>On Android, replies continue in the background and tell you when they are ready.</p></div><div class="art" aria-hidden="true"><div class="mini note1"><img src="icon.png" width="36" height="36" alt=""><div><b>Your answer is ready</b><span>Compare three phones</span></div></div></div></li>
@@ -211,6 +214,16 @@ nav .hide{display:none}
 <figure><img data-s="chat" alt="An answer with Python code and a copy button"><figcaption>Code you can copy</figcaption></figure>
 <figure><img data-s="models" alt="The picker for model and thinking effort"><figcaption>Model and effort</figcaption></figure>
 <figure><img data-s="presets" alt="A list of presets"><figcaption>Presets</figcaption></figure>
+</div></article>
+
+<article class="step"><div class="txt">
+<h3>Tell it about you once</h3>
+<p>Where you live, which units you use, how you like your answers: write it down once, and every chat knows it.</p>
+<ul><li>When you mention something lasting, your model can suggest to remember it</li><li>See, change or delete everything on one page</li><li>Turn it off, or start a chat without it</li></ul>
+</div><div class="shots">
+<figure><img data-s="memory" alt="The memory page with a text about the person and three facts"><figcaption>Known in every chat</figcaption></figure>
+<figure><img data-s="memory-ask" alt="An answer with a line that asks whether to remember a fact"><figcaption>It asks before it remembers</figcaption></figure>
+<figure><img data-s="question" alt="A question from the model with three answer buttons"><figcaption>It asks when it needs to know</figcaption></figure>
 </div></article>
 
 <article class="step"><div class="txt">
@@ -254,6 +267,16 @@ nav .hide{display:none}
 </div></article>
 
 <article class="step"><div class="txt">
+<h3>Give it bigger questions</h3>
+<p>Research plans up to six questions, searches for each and ends in a report. Scheduled tasks do their work at a time you choose.</p>
+<ul><li>Research works with any connected tool that can search</li><li>On Android, tasks run while the app is closed. Elsewhere they run while it is open</li><li>Tools that change something always ask, and tasks never use them</li></ul>
+</div><div class="shots">
+<figure><img data-s="research" alt="A research report with its steps in closed boxes"><figcaption>Research with a report</figcaption></figure>
+<figure><img data-s="tasks" alt="A list of scheduled tasks with their times"><figcaption>Tasks at a time of day</figcaption></figure>
+<figure><img data-s="task" alt="A task with its time, days and allowed tools"><figcaption>Choose what each may use</figcaption></figure>
+</div></article>
+
+<article class="step"><div class="txt">
 <h3>Keep it yours</h3>
 <p>Search your chats, pin the ones that matter and share one as Markdown. The rest is deleted after 30 days without activity.</p>
 <ul><li>App lock with face, fingerprint or device code, from the first screen on (not on Linux)</li><li>One encrypted backup file for everything, to keep or to move to a new device</li><li>Tokens and speed for each model</li></ul>
@@ -291,15 +314,15 @@ nav .hide{display:none}
 </div></section>
 
 <section class="band" id="download"><div class="in">
-<h2>Download Open Spark 1.2.0</h2>
+<h2>Download Open Spark 1.4.0</h2>
 <p class="lead">Free and open source. To update, install the newer version over the old one. Your chats stay.</p>
 <ul class="get">
-<li class="card dl" id="windows"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg><h3>Windows</h3><small>Windows 10 or 11, 64-bit</small><p>Run the installer. If Windows warns you, choose More info, then Run anyway. Smart App Control blocks the app completely.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.2.0/openspark-1.2.0.exe">Download .exe</a></li>
-<li class="card dl" id="macos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="10" rx="1.500"/><path d="M2.500 19h19"/></svg><h3>macOS</h3><small>macOS 12 or later</small><p>Drag the app to Applications. After the first try, allow it in System Settings, Privacy &amp; Security, Open Anyway.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.2.0/openspark-1.2.0.dmg">Download .dmg</a></li>
-<li class="card dl" id="linux"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><h3>Debian and Ubuntu</h3><small>Debian 13, Ubuntu 24.04 or later, 64-bit PC</small><p>Install it with <code>sudo apt install ./openspark-1.2.0.deb</code></p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.2.0/openspark-1.2.0.deb">Download .deb</a></li>
-<li class="card dl" id="tar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><h3>Other Linux</h3><small>64-bit PC with GTK 3 and libsecret</small><p>Unpack it and start <code>open_spark</code>.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.2.0/openspark-1.2.0.tar.gz">Download .tar.gz</a></li>
+<li class="card dl" id="windows"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg><h3>Windows</h3><small>Windows 10 or 11, 64-bit</small><p>Run the installer. If Windows warns you, choose More info, then Run anyway. Smart App Control blocks the app completely.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.4.0/openspark-1.4.0.exe">Download .exe</a></li>
+<li class="card dl" id="macos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="10" rx="1.500"/><path d="M2.500 19h19"/></svg><h3>macOS</h3><small>macOS 12 or later</small><p>Drag the app to Applications. After the first try, allow it in System Settings, Privacy &amp; Security, Open Anyway.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.4.0/openspark-1.4.0.dmg">Download .dmg</a></li>
+<li class="card dl" id="linux"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><h3>Debian and Ubuntu</h3><small>Debian 13, Ubuntu 24.04 or later, 64-bit PC</small><p>Install it with <code>sudo apt install ./openspark-1.4.0.deb</code></p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.4.0/openspark-1.4.0.deb">Download .deb</a></li>
+<li class="card dl" id="tar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><h3>Other Linux</h3><small>64-bit PC with GTK 3 and libsecret</small><p>Unpack it and start <code>open_spark</code>.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.4.0/openspark-1.4.0.tar.gz">Download .tar.gz</a></li>
 <li class="card dl" id="android"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><h3>Android</h3><small>Android 7 or later</small><p>The ready-made file is on its way. Until then you can build the app yourself.</p><a class="btn" href="https://github.com/MEVJ/open-spark#android">Build it</a></li>
-<li class="card dl" id="iphone"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><h3>iPhone</h3><small>iOS 15 or later</small><p>For experienced users: the file is unsigned, so you need a tool that signs it with your own Apple ID. It has not been tried on a real iPhone yet.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.2.0/openspark-1.2.0.ipa">Download .ipa</a></li>
+<li class="card dl" id="iphone"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><h3>iPhone</h3><small>iOS 15 or later</small><p>For experienced users: the file is unsigned, so you need a tool that signs it with your own Apple ID. It has not been tried on a real iPhone yet.</p><a class="btn" href="https://github.com/MEVJ/open-spark/releases/download/v1.4.0/openspark-1.4.0.ipa">Download .ipa</a></li>
 </ul>
 <p class="note">The Windows, Mac and iPhone files are not signed by a registered developer, which is why those systems warn you. <a href="https://github.com/MEVJ/open-spark/releases">All versions and checksums</a></p>
 </div></section>
