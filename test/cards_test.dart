@@ -29,7 +29,6 @@ void main() {
       '{"type":"object","properties":{}}',
       '{"type":"bar","labels":[],"series":[]}',
       '{"type":"bar","labels":["a"],"series":[{"values":["x"]}]}',
-      '{"type":"bar","labels":["a"],"series":[{"values":[1,2]}]}',
       '{"type":"bar","labels":["a"],"series":['
           '${List.filled(7, '{"values":[1]}').join(',')}]}',
       '[1]',
@@ -121,5 +120,78 @@ void main() {
     ]) {
       expect(fenceCards(text), text);
     }
+  });
+
+  test('mends what models get wrong in a chart', () {
+    const start = '{"type":"bar","title":"Cheapest plan","labels":["A","B"],';
+    for (final code in [
+      '$start"series":[{"name":"Price","values":[0,29]}]}',
+      '$start"series":[{"name":"Price","values":[0,29]}}',
+      '$start"series":[{"name":"Price","values":[0,29]',
+      '$start"series":[{"name":"Price","values":[0,29]}]}]}',
+      '$start"series":[{"name":"Price","values":[0,29,],},],}',
+      '$start"series":[{"name":"Price","values":["\$0","\$29/mo"]}]}',
+      '$start"series":[{"name":"Price","values":[\$0,\$29]}]}',
+      '$start"series":[{"name":"Price","values":[0, // free\n29]}]}',
+      '$start"series":[0,29]}',
+      '$start"values":[0,29]}',
+      '{"type":"stacked_bar","data":[{"label":"A","value":0},{"label":"B","value":29}]}',
+    ]) {
+      final card = CardData.parse('chart', code);
+      expect(card, isA<ChartData>(), reason: code);
+      final chart = card! as ChartData;
+      expect(chart.labels, ['A', 'B'], reason: code);
+      expect(chart.series.single.values, [0, 29], reason: code);
+    }
+  });
+
+  test('shows numbers that have no label', () {
+    final chart =
+        CardData.parse(
+              'chart',
+              '{"type":"bar","labels":["a"],"series":[{"values":[1,2]}]}',
+            )!
+            as ChartData;
+    expect(chart.labels, ['a', '']);
+  });
+
+  test('turns a series for each thing around', () {
+    final chart =
+        CardData.parse(
+              'chart',
+              '{"type":"bar","labels":["Price"],"series":['
+                  '${[for (var i = 0; i < 8; i++) '{"name":"P$i","values":[$i]}'].join(',')}]}',
+            )!
+            as ChartData;
+    expect(chart.labels, hasLength(8));
+    expect(chart.series.single.name, 'Price');
+    expect(chart.series.single.values.last, 7);
+  });
+
+  test('reads several charts in one block', () {
+    const one = '{"type":"bar","labels":["A"],"series":[{"values":[1]}]}';
+    expect(CardData.parseAll('chart', '$one\n$one'), hasLength(2));
+    expect(CardData.parseAll('chart', '[$one, $one]'), hasLength(2));
+    expect(CardData.parseAll('chart', '$one\nwhat'), hasLength(1));
+    expect(CardData.parseAll('chart', 'what'), isEmpty);
+  });
+
+  test('reads numbers with units', () {
+    ChartData chart(String values) =>
+        CardData.parse(
+              'chart',
+              '{"type":"bar","labels":["a","b","c","d"],"series":[{"values":[$values]}]}',
+            )!
+            as ChartData;
+    expect(
+      chart(r'"US$1,299.50","1.2M","-5%","unknown"').series.single.values,
+      [1299.5, 1.2e6, -5, null],
+    );
+    expect(chart('"€8","8 credits","19.99–99","~7"').series.single.values, [
+      8,
+      8,
+      19.99,
+      7,
+    ]);
   });
 }

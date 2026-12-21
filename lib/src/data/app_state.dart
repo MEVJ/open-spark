@@ -21,6 +21,7 @@ import 'context.dart';
 import 'models.dart';
 import 'passages.dart';
 import 'preset_draft.dart';
+import 'question.dart';
 
 /// A tool call that waits for the user's answer.
 class ToolRequest {
@@ -952,6 +953,7 @@ class AppState extends ChangeNotifier {
       current = chat;
     }
     final messages = chat.messages!;
+    final isAnswer = pendingQuestion != null && isInStep(messages);
     final message = Message(
       isUser: true,
       text: text.trim(),
@@ -966,6 +968,10 @@ class AppState extends ChangeNotifier {
     await _db.putChat(chat);
     await _db.putMessage(chat.id, messages.length - 1, message);
     _allowedForReply.clear();
+    if (isAnswer) {
+      await _continueSteps(chat, messages);
+      return;
+    }
     // A follow-up question gets an ordinary reply.
     final steps = messages.any((m) => m.step != null)
         ? const <PresetStep>[]
@@ -997,8 +1003,18 @@ class AppState extends ChangeNotifier {
 
   /// Whether a preset's steps were interrupted in the open chat. Trying again
   /// repeats that step and runs the ones after it.
-  bool get stoppedInSteps =>
-      current?.messages?.where((m) => m.isUser).lastOrNull?.step != null;
+  bool get stoppedInSteps {
+    final messages = current?.messages ?? const <Message>[];
+    return isInStep(
+      messages.sublist(0, messages.lastIndexWhere((m) => m.isUser) + 1),
+    );
+  }
+
+  /// What the model wants to know in the open chat before it goes on.
+  Question? get pendingQuestion {
+    final last = isBusy ? null : current?.messages?.lastOrNull;
+    return last == null ? null : questionOf(last);
+  }
 
   /// Replaces the last reply, or answers a message that never got one.
   Future<void> regenerate() async {
@@ -1010,13 +1026,18 @@ class AppState extends ChangeNotifier {
     _checkSummary(chat);
     await _db.putChat(chat);
     _allowedForReply.clear();
+    if (isInStep(messages)) {
+      await _continueSteps(chat, messages);
+    } else {
+      await _generate(chat, messages);
+    }
+  }
+
+  /// Finishes a step that was stopped, failed or had a question, and runs the
+  /// ones after it.
+  Future<void> _continueSteps(Chat chat, List<Message> messages) async {
     final steps = preset?.steps ?? const <PresetStep>[];
     final done = messages.where((m) => m.step != null).length;
-    if (messages.last.step == null || done >= steps.length) {
-      await _generate(chat, messages);
-      return;
-    }
-    // This step was stopped or failed, so the ones after it still have to run.
     _inSteps = true;
     final bool worked;
     try {
@@ -1024,15 +1045,15 @@ class AppState extends ChangeNotifier {
     } finally {
       _inSteps = false;
     }
-    if (worked) {
+    if (worked && questionOf(messages.last) == null) {
       await _runSteps(chat, messages, steps, done);
     } else {
       notifyListeners();
     }
   }
 
-  /// Sends a preset's prompts one after another, until one fails or the user
-  /// stops it.
+  /// Sends a preset's prompts one after another, until one fails or has a
+  /// question, or the user stops it.
   Future<void> _runSteps(
     Chat chat,
     List<Message> messages,
@@ -1052,7 +1073,10 @@ class AppState extends ChangeNotifier {
         );
         messages.add(message);
         await _db.putMessage(chat.id, messages.length - 1, message);
-        if (!await _generate(chat, messages)) break;
+        if (!await _generate(chat, messages) ||
+            questionOf(messages.last) != null) {
+          break;
+        }
       }
     } finally {
       _inSteps = false;
@@ -1128,12 +1152,22 @@ class AppState extends ChangeNotifier {
       if (chat.summary case final summary?)
         ApiMessage('user', summaryNote(summary)),
     ];
+    var asked = 0;
+    var isInStep = false;
+    var isAnswer = false;
     for (final m in messages.skip(chat.summarized)) {
       if (!m.isUser) {
+        isAnswer = isInStep && questionOf(m) != null;
+        isInStep = isAnswer;
+        if (isAnswer) asked++;
         // Old thinking is left out: it wastes context, and models expect it.
         final answer = splitThinking(m.text).answer;
         if (answer.isNotEmpty) history.add(ApiMessage('assistant', answer));
         continue;
+      }
+      if (m.step != null) {
+        isInStep = true;
+        asked = 0;
       }
       // Some models refuse two user messages in a row, as with a first step.
       final before = history.lastOrNull?.role == 'user'
@@ -1148,7 +1182,13 @@ class AppState extends ChangeNotifier {
             ?m.step,
             m.text,
             if (m.step != null)
-              'Do only this step now. Start with the result and ask nothing.',
+              'Do only this step now and start with its result. Ask with a '
+                  'question block only if this step says so, or if it cannot '
+                  'be done without a choice of the person.'
+            else if (isAnswer)
+              'This answers your question. Now finish the step and start with '
+                  'its result.'
+                  '${asked < maxQuestionsPerStep ? '' : ' Ask nothing more.'}',
           ].where((t) => t.isNotEmpty).join('\n\n'),
           images: [
             ...?before?.images,
@@ -1335,6 +1375,7 @@ class AppState extends ChangeNotifier {
           if (!_withoutHint.contains(toolKey)) ...[
             if (fromServers.isNotEmpty) sourcesHint,
             cardHint,
+            questionHint,
           ],
         ].join('\n\n');
         try {

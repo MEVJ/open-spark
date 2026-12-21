@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'app_state.dart';
 import 'models.dart';
+import 'question.dart';
 
 /// Tells the phone when the model is at work, so a reply goes on while the
 /// screen is locked or another app is open. Android allows hours, iPhones about
@@ -54,9 +55,11 @@ class BackgroundRunner {
       _chat = null;
       if (last != null && !_wasStopped) {
         _alert(
-          last.error == null
-              ? 'Your answer is ready'
-              : 'The answer stopped early',
+          last.error != null
+              ? 'The answer stopped early'
+              : questionOf(last) != null
+              ? 'Your model has a question'
+              : 'Your answer is ready',
         );
       }
       return;

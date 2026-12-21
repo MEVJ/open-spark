@@ -96,6 +96,8 @@ The pictures follow the light or dark theme of your GitHub page. The
   model sums up the older part by itself, or whenever you choose **Compact now**.
   You still see the whole chat. Some servers don't tell how much fits, so compact
   there yourself
+- When the model needs to know something, it asks with buttons. The last one lets
+  you type something else, or let the model decide. Works with any model
 - Answers come first: thinking, tool calls and web sources stay in boxes that open
   when you tap them
 - Share a chat as Markdown, and on Android share text, photos and files from
@@ -119,8 +121,9 @@ The pictures follow the light or dark theme of your GitHub page. The
   applies only to the chat you choose it in. Describe
   what you want and your model writes the preset, or write it yourself
 - Presets can have steps, such as plan, draft and check, which run one after
-  another with your next message, once in each chat. If the connection drops,
-  continue from the step that failed
+  another with your next message, once in each chat. A step can ask you a question
+  and goes on with your answer. If the connection drops, continue from the step
+  that failed
 
 **Projects**
 - Group chats that share instructions and files

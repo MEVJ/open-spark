@@ -18,6 +18,7 @@ import 'package:open_spark/src/ui/app.dart';
 import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
 import 'package:open_spark/src/ui/markdown_view.dart';
+import 'package:open_spark/src/ui/question_card.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
 
@@ -255,6 +256,14 @@ void main() {
     expect(find.byType(DataCard), findsOne);
     expect(tester.takeException(), isNull);
 
+    // One that can't be drawn shows no data until it is tapped.
+    state.newChat();
+    await state.send('A\n\n```chart\n{"type":"bar","title":"Lost"}\n```');
+    await _hold(tester, const Duration(seconds: 2));
+    expect(find.textContaining('made a mistake in this chart'), findsOne);
+    expect(find.byType(CodeBlock), findsNothing);
+    expect(tester.takeException(), isNull);
+
     // A list of sources that the model wrote belongs in the closed box.
     state.newChat();
     await state.send(
@@ -359,6 +368,58 @@ void main() {
     expect(requests.length - asked, 3, reason: 'steps run once in a chat');
     state.newChat();
     expect(state.preset, isNull, reason: 'a preset stays in its chat');
+
+    // A step can ask, and goes on with the answer.
+    await state.savePreset(
+      const Preset(
+        id: 'buy',
+        name: 'Buy well',
+        steps: [
+          PresetStep(title: 'Needs', prompt: 'Ask first.'),
+          PresetStep(title: 'Advice', prompt: 'Recommend one.'),
+        ],
+      ),
+    );
+    state.usePreset(state.presets.firstWhere((p) => p.id == 'buy'));
+    await state.send('a phone');
+    await _hold(tester);
+    expect(find.byType(QuestionCard), findsOne);
+    expect(find.text('Type your answer'), findsOne);
+    expect(find.textContaining('Step 2 of 2'), findsNothing);
+    expect(state.isBusy, isFalse);
+    expect(tester.takeException(), isNull);
+    await _screenshot(tester, 'question');
+    await tester.tap(find.text('Best condition'));
+    await _waitFor(tester, find.text('Step 2 of 2: Advice'));
+    await _hold(tester);
+    expect(find.byType(QuestionCard), findsNothing);
+    expect(state.isBusy, isFalse);
+    await tester.drag(
+      find.byWidgetPredicate((w) => w is ListView && w.reverse),
+      const Offset(0, 300),
+    );
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('What matters most to you?'), findsOne);
+    expect(
+      '${requests[requests.length - 2]['messages']}',
+      contains('Best condition\n\nThis answers your question.'),
+    );
+
+    // The same in a chat, with an answer of one's own.
+    state.newChat();
+    await state.send('Ask first.');
+    await _hold(tester);
+    await tester.tap(find.text('Type something else…'));
+    await _hold(tester, const Duration(seconds: 1));
+    tester.testTextInput.enterText('A small one');
+    await _hold(tester, const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Send'));
+    await _waitFor(
+      tester,
+      find.textContaining('You said: A small one', findRichText: true),
+    );
+    expect(find.byType(QuestionCard), findsNothing);
+    state.newChat();
 
     // The model works from a summary once the chat is compacted.
     String given() => [
@@ -712,6 +773,13 @@ Future<HttpServer> _startServer(
               'content':
                   'Let me look.<tool_call>\n<function=look_up>\n'
                   '</function>\n</tool_call>',
+            }
+          else if ('$text'.contains('Ask first.'))
+            {
+              'content':
+                  'One thing first.\n\n```question\n'
+                  '{"question":"What matters most to you?","options":'
+                  '["Lowest price","Best condition","Longest warranty"]}\n```',
             }
           else if ('$text'.startsWith('Write a preset'))
             {

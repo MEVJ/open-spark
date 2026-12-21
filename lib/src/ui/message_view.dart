@@ -7,6 +7,7 @@ import '../api/thinking.dart';
 import '../data/models.dart';
 import '../data/voice.dart';
 import '../data/plain.dart';
+import '../data/question.dart';
 import '../data/sources.dart';
 import '../tools/tools.dart';
 import 'app.dart';
@@ -14,6 +15,7 @@ import 'attachment_view.dart';
 import 'copy_button.dart';
 import 'link.dart';
 import 'markdown_view.dart';
+import 'question_card.dart';
 
 class UserMessage extends StatelessWidget {
   const UserMessage(this.message, {super.key, required this.onEdit});
@@ -167,9 +169,17 @@ class AssistantMessage extends StatelessWidget {
     super.key,
     required this.isLast,
     required this.isGenerating,
+    required this.onAnswer,
+    required this.onType,
   });
 
   final Message message;
+
+  /// Sends the answer to the model's question.
+  final ValueChanged<String> onAnswer;
+
+  /// Lets the person type their own.
+  final VoidCallback onType;
   final bool isLast;
   final bool isGenerating;
 
@@ -180,6 +190,7 @@ class AssistantMessage extends StatelessWidget {
     final parts = splitThinking(message.text);
     final answer = parts.answer;
     final split = answerOf(message);
+    final question = isGenerating ? null : questionOf(message);
     final thinking = [
       message.reasoning,
       parts.thinking,
@@ -229,8 +240,20 @@ class AssistantMessage extends StatelessWidget {
                 ],
               ),
             ),
-          if (answer.isNotEmpty)
+          if (split.answer.isNotEmpty)
             SelectionArea(child: MarkdownView(split.answer)),
+          if (question != null)
+            if (isLast && !state.isBusy)
+              QuestionCard(question, onAnswer: onAnswer, onType: onType)
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: SelectableText(
+                  question.text,
+                  style: Theme.of(context).textTheme.bodyLarge!
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
           if (!isGenerating && answer.isNotEmpty) SourcesView(message),
           if (message.error case final error?)
             Container(
@@ -263,8 +286,23 @@ class AssistantMessage extends StatelessWidget {
               child: Row(
                 children: [
                   if (answer.isNotEmpty)
-                    CopyButton(answer, tooltip: 'Copy reply'),
-                  if (answer.isNotEmpty) ReadAloudButton(message, split.answer),
+                    CopyButton(
+                      [
+                        question == null
+                            ? answer
+                            : splitQuestion(answer).answer,
+                        ?question?.plain,
+                      ].where((t) => t.isNotEmpty).join('\n\n'),
+                      tooltip: 'Copy reply',
+                    ),
+                  if (answer.isNotEmpty)
+                    ReadAloudButton(
+                      message,
+                      [
+                        split.answer,
+                        ?question?.plain,
+                      ].where((t) => t.isNotEmpty).join('\n\n'),
+                    ),
                   if (isLast)
                     IconButton(
                       tooltip: 'Try again',

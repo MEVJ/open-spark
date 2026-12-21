@@ -323,6 +323,8 @@ class _ChatPageState extends State<ChatPage> {
                                           isGenerating:
                                               i == 0 &&
                                               state.isGenerating(chat),
+                                          onAnswer: _send,
+                                          onType: _focus.requestFocus,
                                         );
                                   final summary = chat?.summary;
                                   if (summary == null ||
@@ -700,8 +702,13 @@ class _Composer extends StatelessWidget {
     );
     final field = ListenableBuilder(
       listenable: voice,
-      builder: (context, _) =>
-          fieldWith(voice.isListening ? 'Listening…' : 'Ask anything'),
+      builder: (context, _) => fieldWith(
+        voice.isListening
+            ? 'Listening…'
+            : state.pendingQuestion != null
+            ? 'Type your answer'
+            : 'Ask anything',
+      ),
     );
 
     final sendStyle = IconButton.styleFrom(

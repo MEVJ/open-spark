@@ -172,6 +172,23 @@ void main() {
     await _hold(tester, 3000);
     await shoot('preset-steps');
 
+    const buy = Preset(
+      id: 'buy',
+      name: 'Buy well',
+      steps: [
+        PresetStep(title: 'Needs', prompt: 'Ask what matters most.'),
+        PresetStep(title: 'Compare', prompt: 'Compare the offers.'),
+      ],
+    );
+    await state.savePreset(buy);
+    state
+      ..newChat()
+      ..usePreset(buy);
+    unawaited(state.send('Find me a used phone'));
+    await _waitFor(tester, find.text('Type something else…'));
+    await _hold(tester, 2000);
+    await shoot('question');
+
     state.newChat(project: move);
     unawaited(state.send('How much notice do I have to give?'));
     await _hold(tester, 2500);
@@ -391,6 +408,14 @@ const _blogPreset = '''
 {"title": "Shorter and friendlier", "prompt": "Cut the draft by a third and make it warmer. Give only the final post."}]}
 ''';
 
+const _question = '''
+I can compare used phones for you. One thing first:
+
+```question
+{"question": "What matters most to you?", "options": ["Lowest price", "Best condition", "Longest warranty"]}
+```
+''';
+
 const _plan = '''
 1. Six pots on a small balcony
 2. The mistake: too much water
@@ -507,6 +532,7 @@ Future<HttpServer> _serve() async {
             !messages.any((m) => m['role'] == 'tool');
         final text = switch (question) {
           final q when q.contains('Write a preset') => _blogPreset,
+          final q when q.contains('what matters most') => _question,
           final q when q.contains('Step 1 of') => _plan,
           final q when q.contains('Step 2 of') => _draft,
           final q when q.contains('Step 3 of') => _post,

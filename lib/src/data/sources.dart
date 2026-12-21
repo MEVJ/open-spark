@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../api/thinking.dart';
 import 'models.dart';
+import 'question.dart';
 
 /// A web page that a tool gave the model.
 class Source {
@@ -79,9 +80,9 @@ final _listItem = RegExp(r'^\s*(?:[-*+•|]|\d+[.)]|\[\d+\])');
 
 final _rule = RegExp(r'^\s*(?:[-*_] ?){3,}\s*$');
 
-/// The answer without lists of sources.
+/// The answer without lists of sources and questions to the person.
 ({String answer, String listed}) answerOf(Message message) => splitSources(
-  splitThinking(message.text).answer,
+  splitQuestion(splitThinking(message.text).answer).answer,
   textToo: message.tools.isNotEmpty,
 );
 
