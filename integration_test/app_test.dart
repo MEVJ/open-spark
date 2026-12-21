@@ -568,6 +568,10 @@ void main() {
     await _screenshot(tester, 'context');
     await tester.tap(find.text('Compact now'));
     await _waitFor(tester, find.textContaining('Compacted:'));
+    // It is shown a moment before it is saved.
+    while (state.isBusy) {
+      await _hold(tester, const Duration(milliseconds: 100));
+    }
     expect(given(), contains('Miso'));
     expect(given(), contains('Summarize this chat'));
     await state.send('hello again');
