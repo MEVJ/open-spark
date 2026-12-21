@@ -82,4 +82,25 @@ void main() {
       ['Used'],
     );
   });
+
+  test('finds the pages when findings leave out the https', () {
+    const result =
+        'Good\nhttps://www.a.example/good\n\nOther\nhttps://a.example/goodbye'
+        '\n\nSite\nhttps://b.example/long/page\n\nUnused\nhttps://c.example/x';
+    List<String> titles(String finding) => [
+      for (final s in sourcesOf(
+        _reply('5.'),
+        behind: [
+          _reply(finding, [const ToolStep('Search', '{}', result)]),
+        ],
+      ))
+        s.title,
+    ];
+    expect(titles('Costs 5 — a.example/good; B.example (May).'), [
+      'Good',
+      'Site',
+    ]);
+    // Better too many than none.
+    expect(titles('Costs 5.'), hasLength(4));
+  });
 }

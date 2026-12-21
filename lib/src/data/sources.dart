@@ -93,18 +93,23 @@ final _rule = RegExp(r'^\s*(?:[-*_] ?){3,}\s*$');
 /// For a report, [behind] holds the research. Only what it used counts then.
 List<Source> sourcesOf(Message message, {List<Message>? behind, int max = 12}) {
   if (behind != null) {
-    final all = <String, Source>{};
+    final used = <String, Source>{}, seen = <String, Source>{};
     for (final m in behind) {
       if (m.isUser) continue;
-      final cited = {
-        for (final link in _link.allMatches(splitThinking(m.text).answer))
-          if (_parse(link[0]!) case final url?) _key(url),
-      };
-      for (final s in sourcesOf(m, max: 100)) {
-        if (cited.contains(_key(s.url))) all.putIfAbsent(_key(s.url), () => s);
+      final pages = sourcesOf(m, max: 100);
+      final text = splitThinking(m.text).answer.toLowerCase();
+      final cited = pages.where((s) => _names(text, s.url)).toList();
+      final sites = {for (final s in cited) s.site};
+      for (final s in pages) {
+        seen.putIfAbsent(_key(s.url), () => s);
+        // Some findings only name the site.
+        if (cited.contains(s) ||
+            !sites.contains(s.site) && _names(text, Uri(host: s.url.host))) {
+          used.putIfAbsent(_key(s.url), () => s);
+        }
       }
     }
-    if (all.isNotEmpty) return all.values.take(40).toList();
+    return (used.isEmpty ? seen : used).values.take(40).toList();
   }
   final found = <String, Source>{};
   void add(String address, String title) {
@@ -165,6 +170,15 @@ List<Source> sourcesOf(Message message, {List<Message>? behind, int max = 12}) {
     for (final MapEntry(:key, :value) in found.entries)
       if (!cited.contains(key)) value,
   ].take(max).toList();
+}
+
+/// Whether [text] has this address. Models often leave out the `https://`.
+bool _names(String text, Uri url) {
+  final host = url.host.replaceFirst(RegExp(r'^www\.'), '');
+  final path = url.path.replaceFirst(RegExp(r'/$'), '');
+  return RegExp(
+    '(?<![a-z0-9-])${RegExp.escape('$host$path'.toLowerCase())}(?![a-z0-9_-])',
+  ).hasMatch(text);
 }
 
 void _walk(Object? json, void Function(String url, String title) add) {
