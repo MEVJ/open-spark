@@ -33,8 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The scanner read nothing from a build for the iPhone simulator.
-          - {system: ios, sdk: iphoneos, options: --no-codesign}
+          - {system: ios, sdk: iphonesimulator, options: --simulator}
           - {system: macos, sdk: macosx, options: ''}
     steps:
       - uses: actions/checkout@v4
@@ -51,12 +50,15 @@ jobs:
         with:
           languages: swift
           build-mode: manual
+      # The scanner's compiler can't use a header that Xcode's compiler prepared,
+      # and would then leave out the whole iPhone app.
       - name: Compile the Swift code
         run: |
           xcodebuild build -workspace ${{ matrix.system }}/Runner.xcworkspace -scheme Runner \
             -configuration Debug -sdk ${{ matrix.sdk }} -derivedDataPath "$RUNNER_TEMP/xcode" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
-            COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO -quiet
+            COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO \
+            SWIFT_PRECOMPILE_BRIDGING_HEADER=NO -quiet
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:swift/${{ matrix.system }}
