@@ -58,7 +58,6 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
-          upload: never
           output: sarif
       # The scanner's database keeps a copy of every file it read.
       - name: Check that no Kotlin file was left out
