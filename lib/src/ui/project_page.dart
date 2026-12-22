@@ -65,6 +65,8 @@ Future<void> createProject(
 /// Lets the user move [chat] into a project, or out of it.
 void chooseProject(BuildContext context, Chat chat) =>
     showModalBottomSheet<void>(
+      // Over the whole window, menu included.
+      useRootNavigator: true,
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

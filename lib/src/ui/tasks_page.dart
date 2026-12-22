@@ -295,6 +295,7 @@ class _TaskPageState extends State<TaskPage> {
             children: [
               if (presets.isNotEmpty)
                 PopupMenuButton<String>(
+                  useRootNavigator: true,
                   tooltip: 'Choose a preset',
                   position: PopupMenuPosition.under,
                   initialValue: preset?.id ?? '',

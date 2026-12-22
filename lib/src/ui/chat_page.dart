@@ -120,6 +120,8 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _showAttachSheet() => showModalBottomSheet<void>(
+    // Over the whole window, menu included.
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     builder: (sheet) {

@@ -27,6 +27,8 @@ class UserMessage extends StatelessWidget {
   final VoidCallback onEdit;
 
   void _actions(BuildContext context) => showModalBottomSheet<void>(
+    // Over the whole window, menu included.
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     builder: (sheet) => SafeArea(

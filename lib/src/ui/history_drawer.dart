@@ -57,6 +57,8 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
   }
 
   void _actions(Chat chat) => showModalBottomSheet<void>(
+    // Over the whole window, menu included.
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     builder: (sheet) => SafeArea(

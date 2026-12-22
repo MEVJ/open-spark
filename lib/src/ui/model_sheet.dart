@@ -12,6 +12,8 @@ void showModelSheet(BuildContext context) {
   // In the background, in case a server now runs something else.
   AppScope.of(context, listen: false).refreshModels();
   showModalBottomSheet<void>(
+    // Over the whole window, menu included.
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

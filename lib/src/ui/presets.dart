@@ -9,6 +9,8 @@ import 'pages.dart';
 import 'widgets.dart';
 
 void showPresetSheet(BuildContext context) => showModalBottomSheet<void>(
+  // Over the whole window, menu included.
+  useRootNavigator: true,
   context: context,
   showDragHandle: true,
   isScrollControlled: true,
