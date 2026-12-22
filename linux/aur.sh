@@ -23,8 +23,8 @@ provides=('openspark')
 conflicts=('openspark')
 options=('!strip' '!debug')
 source=("https://github.com/MEVJ/open-spark/releases/download/v\$pkgver/openspark-\$pkgver.tar.gz"
-        'https://raw.githubusercontent.com/MEVJ/open-spark/v\$pkgver/linux/runner/icon.png'
-        'https://raw.githubusercontent.com/MEVJ/open-spark/v\$pkgver/LICENSE')
+        "https://raw.githubusercontent.com/MEVJ/open-spark/v\$pkgver/linux/runner/icon.png"
+        "https://raw.githubusercontent.com/MEVJ/open-spark/v\$pkgver/LICENSE")
 sha256sums=('$sum'
             '$(sha256sum linux/runner/icon.png | cut -d' ' -f1)'
             '$(sha256sum LICENSE | cut -d' ' -f1)')
