@@ -16,8 +16,8 @@ import 'app.dart';
 import 'attachment_view.dart';
 import 'copy_button.dart';
 import 'link.dart';
-import 'memory_page.dart';
 import 'markdown_view.dart';
+import 'memory_page.dart';
 import 'question_card.dart';
 
 class UserMessage extends StatelessWidget {

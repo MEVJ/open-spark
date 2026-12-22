@@ -5,6 +5,7 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../data/preset_draft.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'widgets.dart';
 
 void showPresetSheet(BuildContext context) => showModalBottomSheet<void>(
@@ -66,10 +67,7 @@ class PresetTile extends StatelessWidget {
       trailing: hasSome ? const Icon(Icons.chevron_right_rounded) : null,
       onTap: () => hasSome
           ? showPresetSheet(context)
-          : Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const PresetPage()),
-            ),
+          : openPage<void>(context, const PresetPage()),
     );
   }
 }
@@ -81,10 +79,8 @@ class _PresetSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
 
-    void edit(Preset? preset) => Navigator.pushReplacement(
-      context,
-      MaterialPageRoute<void>(builder: (_) => PresetPage(preset: preset)),
-    );
+    void edit(Preset? preset) =>
+        openPageInstead<void>(context, PresetPage(preset: preset));
     void use(Preset? preset) {
       state.usePreset(preset);
       Navigator.pop(context);

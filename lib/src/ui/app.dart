@@ -6,8 +6,11 @@ import '../data/background.dart';
 import '../data/database.dart';
 import '../data/task_scheduler.dart';
 import '../data/voice.dart';
+import '../platform.dart';
 import 'app_lock.dart';
 import 'chat_page.dart';
+import 'desktop_shell.dart';
+import 'pages.dart';
 import 'provider_form.dart';
 import 'theme.dart';
 
@@ -65,6 +68,7 @@ class _ChatAppState extends State<ChatApp> {
             label: 'Open',
             onPressed: () {
               _navigator.currentState?.popUntil((route) => route.isFirst);
+              bodyNavigator.currentState?.popUntil((route) => route.isFirst);
               widget.state.openChatById(id);
             },
           ),
@@ -113,6 +117,8 @@ class _ChatAppState extends State<ChatApp> {
         home: Builder(
           builder: (context) => AppScope.of(context).providers.isEmpty
               ? const OnboardingPage()
+              : isDesktop
+              ? const DesktopShell()
               : const ChatPage(),
         ),
       ),

@@ -4,6 +4,7 @@ import '../api/model_card.dart';
 import '../api/openai_client.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'provider_form.dart';
 import 'widgets.dart';
 
@@ -132,10 +133,8 @@ class _ModelSheet extends StatelessWidget {
               child: TextButton.icon(
                 icon: const Icon(Icons.add_rounded, size: 20),
                 label: const Text('Add server'),
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const ProviderPage()),
-                ),
+                onPressed: () =>
+                    openPageInstead<void>(context, const ProviderPage()),
               ),
             ),
           ],

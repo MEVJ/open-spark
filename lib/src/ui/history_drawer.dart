@@ -7,10 +7,11 @@ import '../data/database.dart';
 import '../data/models.dart';
 import '../platform.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'project_page.dart';
 import 'settings_page.dart';
-import 'tasks_page.dart';
 import 'share.dart';
+import 'tasks_page.dart';
 import 'widgets.dart';
 
 /// The menu. It slides in on phones and is always open on computers.
@@ -35,7 +36,11 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
   }
 
   void _close() {
-    if (!isDesktop) Navigator.pop(context);
+    if (isDesktop) {
+      bodyNavigator.currentState?.popUntil((route) => route.isFirst);
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   static String _section(Chat chat) {
@@ -172,12 +177,7 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
             ),
             onTap: () {
               _close();
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => ProjectPage(id: project.id),
-                ),
-              );
+              openPage<void>(context, ProjectPage(id: project.id));
             },
           ),
         ),
@@ -303,10 +303,7 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
             title: const Text('Scheduled tasks'),
             onTap: () {
               _close();
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const TasksPage()),
-              );
+              openPage<void>(context, const TasksPage());
             },
           ),
           ListTile(
@@ -314,10 +311,7 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
             title: const Text('Settings'),
             onTap: () {
               _close();
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-              );
+              openPage<void>(context, const SettingsPage());
             },
           ),
         ],

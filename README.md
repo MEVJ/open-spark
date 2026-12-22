@@ -26,8 +26,8 @@ macOS and Linux. [How to connect a server](#connect-a-server).
 | **macOS** | 12 or later | Automated tests only |
 | **Linux** | A 64-bit desktop with GTK 3 | Automated tests only |
 
-On computers the side menu stays open, Enter sends and Shift+Enter starts a new
-line.
+On computers the side menu stays open, and settings and other pages open beside
+it in a centred column. Enter sends and Shift+Enter starts a new line.
 
 > **Early development.** Not every server has been tried yet. Please
 > [tell us](https://github.com/MEVJ/open-spark/issues) how yours works.
