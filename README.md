@@ -244,8 +244,9 @@ which is why those systems warn you. **Smart App Control** on Windows 11 blocks
 the app completely. There are no automatic updates: install a newer version over
 the old one, and your chats stay.
 
-On Linux the app is also on its way to the **Snap Store** (`openspark`) and the
-**AUR** (`openspark-bin`), which update it for you.
+On Linux the app is also in the [Snap Store](https://snapcraft.io/openspark),
+which updates it for you: `sudo snap install openspark`. The AUR
+(`openspark-bin`) follows.
 
 The Android file is signed with the project's own key. Its certificate has the
 SHA-256 fingerprint `9d6957275290dfa3e8efeb7ee6526fcd5cb8628c7a5ec22f870fbbbdd2275128`.
