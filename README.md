@@ -235,6 +235,7 @@ and pick the file for your system:
 | **Windows** | `.exe` | Run it. If Windows warns you, choose **More info → Run anyway** |
 | **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
 | **Debian 13, Ubuntu 24.04** or later | `.deb` | `sudo apt install ./openspark-<version>.deb` |
+| **Any Linux** | `.AppImage` | Make it executable and start it. It needs GTK 3 and libsecret |
 | **Other Linux** | `.tar.gz` | Unpack it and start `open_spark`. It needs GTK 3 and libsecret |
 | **iPhone** | `.ipa` | Needs a tool that signs it with your own Apple ID, or [build it yourself](#iphone) |
 
@@ -242,6 +243,9 @@ The Windows, Mac and iPhone files are not signed by a registered developer,
 which is why those systems warn you. **Smart App Control** on Windows 11 blocks
 the app completely. There are no automatic updates: install a newer version over
 the old one, and your chats stay.
+
+On Linux the app is also on its way to the **Snap Store** (`openspark`) and the
+**AUR** (`openspark-bin`), which update it for you.
 
 The Android file is signed with the project's own key. Its certificate has the
 SHA-256 fingerprint `9d6957275290dfa3e8efeb7ee6526fcd5cb8628c7a5ec22f870fbbbdd2275128`.

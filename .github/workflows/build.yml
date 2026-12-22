@@ -184,6 +184,31 @@ jobs:
           sudo apt-get install -y ./dist/openspark-*.deb
           desktop-file-validate /usr/share/applications/io.github.mevj.openspark.desktop || true
           xvfb-run -a dbus-run-session -- bash -c 'openspark & sleep 10; kill $!'
+          chmod +x dist/openspark-*.AppImage
+          xvfb-run -a dbus-run-session -- bash -c './dist/openspark-*.AppImage --appimage-extract-and-run & sleep 10; kill $!'
+      - name: Build and try the AUR recipe on Arch Linux
+        if: matrix.system == 'linux'
+        run: bash linux/try_aur.sh
+      - name: Build the Snap package
+        id: snap
+        if: matrix.system == 'linux'
+        uses: snapcore/action-build@v1
+      - name: Try the Snap package
+        if: matrix.system == 'linux'
+        run: |
+          sudo snap install --dangerous ${{ steps.snap.outputs.snap }}
+          snap connections openspark
+          # Snaps only start in a user's session, as on a real computer, not in
+          # the service that runs this job.
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
+          Xvfb :99 & export DISPLAY=:99
+          # Still running after 15 seconds is a pass.
+          code=0; systemd-run --user --scope -E DISPLAY timeout 15 snap run openspark || code=$?
+          kill %1
+          echo "Exit code $code"; test $code = 124
+          mv ${{ steps.snap.outputs.snap }} dist/
       - name: Build and try the Windows installer
         if: matrix.system == 'windows'
         shell: pwsh

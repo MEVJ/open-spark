@@ -51,3 +51,24 @@ CONTROL
 chmod -R u+rwX,go+rX,go-w "$root"
 dpkg-deb --root-owner-group --build "$root" "dist/openspark-$version.deb"
 dpkg-deb --info "dist/openspark-$version.deb"
+
+# For any distribution, as one file that starts with a double click.
+app=$work/AppDir
+cp -r "$bundle" "$app"
+cp linux/runner/icon.png "$app/$id.png"
+sed 's/^Exec=.*/Exec=open_spark/' "$root/usr/share/applications/$id.desktop" > "$app/$id.desktop"
+cat > "$app/AppRun" <<'APPRUN'
+#!/bin/sh
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/open_spark" "$@"
+APPRUN
+chmod +x "$app/AppRun"
+tool=$work/appimagetool
+curl -fsSL -o "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum -c
+chmod +x "$tool"
+ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream "$app" "dist/openspark-$version.AppImage"
+
+# For Arch Linux and the systems based on it: the recipe for the AUR, which
+# installs the .tar.gz above from the release.
+bash linux/aur.sh "$version" "dist/openspark-$version.tar.gz" dist/aur
