@@ -198,8 +198,15 @@ jobs:
         run: |
           sudo snap install --dangerous ${{ steps.snap.outputs.snap }}
           snap connections openspark
+          # Snaps only start in a user's session, as on a real computer, not in
+          # the service that runs this job.
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
+          Xvfb :99 & export DISPLAY=:99
           # Still running after 15 seconds is a pass.
-          code=0; xvfb-run -a dbus-run-session -- timeout 15 snap run openspark || code=$?
+          code=0; systemd-run --user --scope -E DISPLAY timeout 15 snap run openspark || code=$?
+          kill %1
           echo "Exit code $code"; test $code = 124
           mv ${{ steps.snap.outputs.snap }} dist/
       - name: Build and try the Windows installer
