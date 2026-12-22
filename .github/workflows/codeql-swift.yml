@@ -33,7 +33,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {system: ios, sdk: iphonesimulator, options: --simulator}
+          # The scanner read nothing from a build for the iPhone simulator.
+          - {system: ios, sdk: iphoneos, options: --no-codesign}
           - {system: macos, sdk: macosx, options: ''}
     steps:
       - uses: actions/checkout@v4
@@ -75,3 +76,11 @@ jobs:
         with:
           name: sarif-swift-${{ matrix.system }}
           path: sarif
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: scanner-logs-${{ matrix.system }}
+          path: |
+            ${{ runner.temp }}/codeql_databases/swift/log
+            ${{ runner.temp }}/codeql_databases/swift/diagnostic
+            ${{ runner.temp }}/codeql_databases/log
