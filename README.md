@@ -231,7 +231,7 @@ and pick the file for your system:
 
 | System | File ends in | How to install |
 |---|---|---|
-| **Android** | `.apk` | Not ready yet. Until then, [build it yourself](#android) |
+| **Android** | `.apk` | Open it on the phone and allow your browser to install apps when asked |
 | **Windows** | `.exe` | Run it. If Windows warns you, choose **More info → Run anyway** |
 | **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
 | **Debian 13, Ubuntu 24.04** or later | `.deb` | `sudo apt install ./openspark-<version>.deb` |
@@ -242,6 +242,11 @@ The Windows, Mac and iPhone files are not signed by a registered developer,
 which is why those systems warn you. **Smart App Control** on Windows 11 blocks
 the app completely. There are no automatic updates: install a newer version over
 the old one, and your chats stay.
+
+The Android file is signed with the project's own key. Its certificate has the
+SHA-256 fingerprint `9d6957275290dfa3e8efeb7ee6526fcd5cb8628c7a5ec22f870fbbbdd2275128`.
+An app you built yourself has another key, so Android refuses to replace it. Make
+a backup in the app first, remove it, install the download and restore the backup.
 
 ## Connect a server
 
