@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/backup.dart';
 import '../platform.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'widgets.dart';
 
 const _shortest = 8;
@@ -161,9 +162,7 @@ Future<void> restoreBackup(BuildContext context) async {
     );
     return;
   }
-  await navigator.push(
-    MaterialPageRoute<void>(builder: (_) => RestorePage(bytes)),
-  );
+  await navigator.push(pageRoute<void>(RestorePage(bytes)));
 }
 
 class RestorePage extends StatefulWidget {

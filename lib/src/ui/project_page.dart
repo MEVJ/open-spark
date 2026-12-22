@@ -7,6 +7,7 @@ import '../data/app_state.dart';
 import '../data/attachments.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'widgets.dart';
 
 /// Asks for a name. Returns null if the user cancels or leaves it empty.
@@ -58,14 +59,14 @@ Future<void> createProject(
   final project = Project(id: newId(), name: name);
   await state.saveProject(project);
   onCreated();
-  await navigator.push(
-    MaterialPageRoute<void>(builder: (_) => ProjectPage(id: project.id)),
-  );
+  await navigator.push(pageRoute<void>(ProjectPage(id: project.id)));
 }
 
 /// Lets the user move [chat] into a project, or out of it.
 void chooseProject(BuildContext context, Chat chat) =>
     showModalBottomSheet<void>(
+      // Over the whole window, menu included.
+      useRootNavigator: true,
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -229,7 +230,7 @@ class _ProjectPageState extends State<ProjectPage> {
         : null;
 
     void open(VoidCallback show) {
-      Navigator.popUntil(context, (route) => route.isFirst);
+      backToChat(context);
       show();
     }
 

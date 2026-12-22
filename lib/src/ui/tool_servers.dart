@@ -5,6 +5,7 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../data/plain.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'provider_form.dart';
 import 'widgets.dart';
 
@@ -180,10 +181,7 @@ class _ToolServerPageState extends State<ToolServerPage> {
               size: 20,
               color: colors.onSurfaceVariant,
             ),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => _ConnectionPage(server)),
-            ),
+            onTap: () => openPage<void>(context, _ConnectionPage(server)),
           ),
         ],
       ),

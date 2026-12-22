@@ -7,6 +7,7 @@ import 'app.dart';
 import 'app_lock.dart';
 import 'backup_page.dart';
 import 'memory_page.dart';
+import 'pages.dart';
 import 'presets.dart';
 import 'provider_form.dart';
 import 'tool_servers.dart';
@@ -23,8 +24,7 @@ class SettingsPage extends StatelessWidget {
     final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
     final arrow = Icon(Icons.chevron_right_rounded, size: 20, color: quiet);
 
-    void open(Widget page) =>
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+    void open(Widget page) => openPage<void>(context, page);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),

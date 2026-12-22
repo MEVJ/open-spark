@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/schedule.dart';
 import '../data/task_scheduler.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'widgets.dart';
 
 TimeOfDay _time(int minute) =>
@@ -46,10 +47,8 @@ class _TasksPageState extends State<TasksPage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final text = Theme.of(context).textTheme;
-    void open(ScheduledTask? task) => Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => TaskPage(task: task)),
-    );
+    void open(ScheduledTask? task) =>
+        openPage<void>(context, TaskPage(task: task));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Scheduled tasks')),
@@ -296,6 +295,7 @@ class _TaskPageState extends State<TaskPage> {
             children: [
               if (presets.isNotEmpty)
                 PopupMenuButton<String>(
+                  useRootNavigator: true,
                   tooltip: 'Choose a preset',
                   position: PopupMenuPosition.under,
                   initialValue: preset?.id ?? '',

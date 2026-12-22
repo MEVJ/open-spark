@@ -20,6 +20,8 @@ class ContextRing extends StatelessWidget {
           ? 'Context'
           : 'Context: ${(share * 100).round()}% used',
       onPressed: () => showModalBottomSheet<void>(
+        // Over the whole window, menu included.
+        useRootNavigator: true,
         context: context,
         showDragHandle: true,
         isScrollControlled: true,

@@ -4,6 +4,7 @@ import '../api/model_card.dart';
 import '../api/openai_client.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'pages.dart';
 import 'provider_form.dart';
 import 'widgets.dart';
 
@@ -11,6 +12,8 @@ void showModelSheet(BuildContext context) {
   // In the background, in case a server now runs something else.
   AppScope.of(context, listen: false).refreshModels();
   showModalBottomSheet<void>(
+    // Over the whole window, menu included.
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -132,10 +135,8 @@ class _ModelSheet extends StatelessWidget {
               child: TextButton.icon(
                 icon: const Icon(Icons.add_rounded, size: 20),
                 label: const Text('Add server'),
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const ProviderPage()),
-                ),
+                onPressed: () =>
+                    openPageInstead<void>(context, const ProviderPage()),
               ),
             ),
           ],

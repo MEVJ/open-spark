@@ -19,6 +19,7 @@ import 'history_drawer.dart';
 import 'memory_page.dart';
 import 'message_view.dart';
 import 'model_sheet.dart';
+import 'pages.dart';
 import 'presets.dart';
 import 'tool_servers.dart';
 import 'widgets.dart';
@@ -66,7 +67,7 @@ class _ChatPageState extends State<ChatPage> {
     final shared = await takeShared();
     if (shared == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.popUntil(context, (route) => route.isFirst);
+    backToChat(context);
     AppScope.of(context, listen: false).newChat();
     if (shared.text.isNotEmpty) {
       _input.text = [
@@ -119,6 +120,8 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _showAttachSheet() => showModalBottomSheet<void>(
+    // Over the whole window, menu included.
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     builder: (sheet) {
@@ -449,16 +452,7 @@ class _ChatPageState extends State<ChatPage> {
         ),
       ),
     );
-    if (!isDesktop) return page;
-    return Material(
-      child: Row(
-        children: [
-          const HistoryDrawer(),
-          const VerticalDivider(width: 1),
-          Expanded(child: page),
-        ],
-      ),
-    );
+    return page;
   }
 }
 
