@@ -61,11 +61,14 @@ jobs:
           category: /language:swift/${{ matrix.system }}
           upload: never
           output: sarif
+      # The scanner's database keeps a copy of every file it read.
       - name: Check that no file was left out
         run: |
+          read=$(unzip -Z1 "$RUNNER_TEMP/codeql_databases/swift/src.zip")
           for file in $(git ls-files '${{ matrix.system }}/Runner/*.swift'); do
-            grep -qF "\"$file\"" sarif/*.sarif || { echo "::error::$file was not scanned"; missing=1; }
+            grep -qF "${PWD#/}/$file" <<< "$read" || { echo "::error::$file was not scanned"; missing=1; }
           done
+          [ -z "$missing" ] || grep -E "/(Runner|kotlin)/" <<< "$read" | head -40
           exit ${missing:-0}
       - uses: actions/upload-artifact@v4
         if: always()

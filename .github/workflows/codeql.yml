@@ -60,12 +60,15 @@ jobs:
           category: /language:${{ matrix.language }}
           upload: never
           output: sarif
+      # The scanner's database keeps a copy of every file it read.
       - name: Check that no Kotlin file was left out
         if: matrix.language == 'java-kotlin'
         run: |
+          read=$(unzip -Z1 "$RUNNER_TEMP/codeql_databases/java/src.zip")
           for file in $(git ls-files 'android/*.kt'); do
-            grep -qF "\"$file\"" sarif/*.sarif || { echo "::error::$file was not scanned"; missing=1; }
+            grep -qF "${PWD#/}/$file" <<< "$read" || { echo "::error::$file was not scanned"; missing=1; }
           done
+          [ -z "$missing" ] || grep -E "/(Runner|kotlin)/" <<< "$read" | head -40
           exit ${missing:-0}
       - uses: actions/upload-artifact@v4
         if: always()
