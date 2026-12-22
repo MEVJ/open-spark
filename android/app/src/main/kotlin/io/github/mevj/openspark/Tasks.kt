@@ -115,11 +115,17 @@ object Tasks {
 
 class TaskAlarm : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != null) {
+        val action = intent.action
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        ) {
             // The phone was restarted, the app updated or exact times allowed.
             Tasks.planAgain(context)
             return
         }
+        // Only the app's own alarm comes without one.
+        if (action != null) return
         if (Tasks.canBeOnTime(context)) {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, TaskService::class.java))

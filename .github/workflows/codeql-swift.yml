@@ -1,0 +1,88 @@
+name: Code scan of Swift
+
+# Apart from codeql.yml, as it needs a Mac, which GitHub is often short of. Pull
+# requests that don't touch Swift go without it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ios/**
+      - macos/**
+      - pubspec.lock
+      - .github/workflows/codeql-swift.yml
+  schedule:
+    - cron: '53 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: scan-swift-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan:
+    name: scan (swift, ${{ matrix.system }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    # Together in one scan, files get lost, as both projects have the same name.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: ios, sdk: iphonesimulator, options: --simulator}
+          - {system: macos, sdk: macosx, options: ''}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Prepare the project
+        run: |
+          flutter pub get
+          flutter precache --${{ matrix.system }}
+          flutter build ${{ matrix.system }} ${{ matrix.options }} --debug --config-only
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+      # The scanner's compiler can't use a header that Xcode's compiler prepared,
+      # and would then leave out the whole iPhone app.
+      - name: Compile the Swift code
+        run: |
+          xcodebuild build -workspace ${{ matrix.system }}/Runner.xcworkspace -scheme Runner \
+            -configuration Debug -sdk ${{ matrix.sdk }} -derivedDataPath "$RUNNER_TEMP/xcode" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO \
+            SWIFT_PRECOMPILE_BRIDGING_HEADER=NO -quiet
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:swift/${{ matrix.system }}
+          upload: never
+          output: sarif
+      # The scanner's database keeps a copy of every file it read.
+      - name: Check that no file was left out
+        run: |
+          read=$(unzip -Z1 "$RUNNER_TEMP/codeql_databases/swift/src.zip")
+          for file in $(git ls-files '${{ matrix.system }}/Runner/*.swift'); do
+            grep -qF "${PWD#/}/$file" <<< "$read" || { echo "::error::$file was not scanned"; missing=1; }
+          done
+          [ -z "$missing" ] || grep -E "/(Runner|kotlin)/" <<< "$read" | head -40
+          exit ${missing:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sarif-swift-${{ matrix.system }}
+          path: sarif
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: scanner-logs-${{ matrix.system }}
+          path: |
+            ${{ runner.temp }}/codeql_databases/swift/log
+            ${{ runner.temp }}/codeql_databases/swift/diagnostic
+            ${{ runner.temp }}/codeql_databases/log

@@ -1,0 +1,77 @@
+name: Code scan
+
+# GitHub's automatic setup can't build a Flutter app, so it would leave out Kotlin
+# and Swift. The scan of Swift is in codeql-swift.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: scan-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan:
+    name: scan (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {language: actions, build: none}
+          - {language: c-cpp, build: none}
+          - {language: python, build: none}
+          - {language: java-kotlin, build: manual}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        if: matrix.language == 'java-kotlin'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        if: matrix.language == 'java-kotlin'
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Prepare the Android project
+        if: matrix.language == 'java-kotlin'
+        run: flutter build apk --debug --config-only
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build }}
+      # The scanner watches the compiler, so it must not run in a background program.
+      - name: Compile the Kotlin code
+        if: matrix.language == 'java-kotlin'
+        working-directory: android
+        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:compileDebugKotlin
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
+          output: sarif
+      # The scanner's database keeps a copy of every file it read.
+      - name: Check that no Kotlin file was left out
+        if: matrix.language == 'java-kotlin'
+        run: |
+          read=$(unzip -Z1 "$RUNNER_TEMP/codeql_databases/java/src.zip")
+          for file in $(git ls-files 'android/*.kt'); do
+            grep -qF "${PWD#/}/$file" <<< "$read" || { echo "::error::$file was not scanned"; missing=1; }
+          done
+          [ -z "$missing" ] || grep -E "/(Runner|kotlin)/" <<< "$read" | head -40
+          exit ${missing:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sarif-${{ matrix.language }}
+          path: sarif
