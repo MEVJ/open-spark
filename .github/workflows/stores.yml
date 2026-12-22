@@ -1,0 +1,81 @@
+name: Linux stores
+
+# Puts a release's Linux files into the Snap Store and the AUR. A store is left
+# out until its secret is set: SNAPCRAFT_STORE_CREDENTIALS, AUR_SSH_KEY.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release, such as v1.5.0
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        with:
+          ref: ${{ env.TAG }}
+      - name: Take the files of the release
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -p 'openspark-*.tar.gz' -D release
+          mkdir -p build/linux/x64/release/bundle
+          tar xzf release/openspark-*.tar.gz --strip-components=1 -C build/linux/x64/release/bundle
+      - uses: snapcore/action-build@v1
+        id: snap
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+      - uses: snapcore/action-publish@v1
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        with:
+          snap: ${{ steps.snap.outputs.snap }}
+          release: stable
+
+  aur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.AUR_SSH_KEY != ''
+        with:
+          ref: ${{ env.TAG }}
+      - name: Write and try the recipe
+        if: env.AUR_SSH_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -p 'openspark-*.tar.gz' -D dist
+          bash linux/aur.sh "${TAG#v}" dist/openspark-*.tar.gz dist/aur
+          bash linux/try_aur.sh
+      - name: Send it to the AUR
+        if: env.AUR_SSH_KEY != ''
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          # The AUR's published key: SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4
+          ssh-keyscan -t ed25519 aur.archlinux.org > ~/.ssh/known_hosts 2>/dev/null
+          ssh-keygen -lf ~/.ssh/known_hosts | grep -q 'SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4'
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/openspark-bin.git aur
+          cp dist/aur/PKGBUILD dist/aur/.SRCINFO aur/
+          cd aur
+          git add PKGBUILD .SRCINFO
+          git -c user.name=MEVJ -c user.email=6565647+MEVJ@users.noreply.github.com \
+            commit -m "Open Spark ${TAG#v}" || echo "Nothing new"
+          git push origin HEAD:master

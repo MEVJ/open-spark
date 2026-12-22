@@ -184,6 +184,22 @@ jobs:
           sudo apt-get install -y ./dist/openspark-*.deb
           desktop-file-validate /usr/share/applications/io.github.mevj.openspark.desktop || true
           xvfb-run -a dbus-run-session -- bash -c 'openspark & sleep 10; kill $!'
+          chmod +x dist/openspark-*.AppImage
+          xvfb-run -a dbus-run-session -- bash -c './dist/openspark-*.AppImage --appimage-extract-and-run & sleep 10; kill $!'
+      - name: Build and try the AUR recipe on Arch Linux
+        if: matrix.system == 'linux'
+        run: bash linux/try_aur.sh
+      - name: Build the Snap package
+        id: snap
+        if: matrix.system == 'linux'
+        uses: snapcore/action-build@v1
+      - name: Try the Snap package
+        if: matrix.system == 'linux'
+        run: |
+          sudo snap install --dangerous ${{ steps.snap.outputs.snap }}
+          snap connections openspark
+          xvfb-run -a dbus-run-session -- bash -c 'snap run openspark & sleep 15; pgrep -f opt/openspark/open_spark; kill $!'
+          mv ${{ steps.snap.outputs.snap }} dist/
       - name: Build and try the Windows installer
         if: matrix.system == 'windows'
         shell: pwsh

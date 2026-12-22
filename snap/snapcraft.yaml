@@ -1,0 +1,56 @@
+# The Snap Store package. It is made from the same files as the .tar.gz:
+# first run "flutter build linux --release".
+name: openspark
+title: Open Spark
+summary: A private harness for your own AI models
+description: |
+  Chat with the models on your own server, with charts, tools, presets, memory,
+  scheduled tasks and research. Works with any OpenAI-compatible server, such
+  as vLLM, llama.cpp, Ollama or LM Studio. No analytics: the app only talks to
+  the servers you add.
+license: MIT
+website: https://mevj.github.io/open-spark/
+source-code: https://github.com/MEVJ/open-spark
+issues: https://github.com/MEVJ/open-spark/issues
+icon: linux/runner/icon.png
+adopt-info: openspark
+base: core24
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+
+apps:
+  openspark:
+    command: opt/openspark/open_spark
+    desktop: usr/share/applications/openspark.desktop
+    common-id: io.github.mevj.openspark
+    extensions: [gnome]
+    plugs:
+      - network
+      - home
+      # API keys are kept in the system's keyring.
+      - password-manager-service
+
+parts:
+  openspark:
+    plugin: nil
+    source: build/linux/x64/release/bundle
+    stage-packages:
+      - libsecret-1-0
+      # Reads the text of PDF files.
+      - poppler-utils
+    override-build: |
+      craftctl set version="$(sed -nE 's/^version: *([0-9.]+).*/\1/p' "$CRAFT_PROJECT_DIR/pubspec.yaml")"
+      mkdir -p "$CRAFT_PART_INSTALL/opt/openspark" "$CRAFT_PART_INSTALL/usr/share/applications"
+      cp -r . "$CRAFT_PART_INSTALL/opt/openspark/"
+      cat > "$CRAFT_PART_INSTALL/usr/share/applications/openspark.desktop" <<DESKTOP
+      [Desktop Entry]
+      Type=Application
+      Name=Open Spark
+      Comment=A private harness for your own AI models
+      Exec=openspark
+      Icon=\${SNAP}/meta/gui/icon.png
+      Categories=Utility;Chat;
+      StartupWMClass=io.github.mevj.openspark
+      DESKTOP
