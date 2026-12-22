@@ -198,7 +198,9 @@ jobs:
         run: |
           sudo snap install --dangerous ${{ steps.snap.outputs.snap }}
           snap connections openspark
-          xvfb-run -a dbus-run-session -- bash -c 'snap run openspark & sleep 15; pgrep -f opt/openspark/open_spark; kill $!'
+          # Still running after 15 seconds is a pass.
+          code=0; xvfb-run -a dbus-run-session -- timeout 15 snap run openspark || code=$?
+          echo "Exit code $code"; test $code = 124
           mv ${{ steps.snap.outputs.snap }} dist/
       - name: Build and try the Windows installer
         if: matrix.system == 'windows'
