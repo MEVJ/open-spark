@@ -20,7 +20,8 @@ Summary: Private harness for your own AI models
 License: MIT
 URL: https://github.com/MEVJ/open-spark
 AutoReqProv: no
-Requires: glibc >= $libc, libstdc++, gtk3, libsecret
+# Flutter opens the graphics libraries by itself, so nothing else asks for them.
+Requires: glibc >= $libc, libstdc++, gtk3, libsecret, libglvnd-egl, libglvnd-gles
 Recommends: poppler-utils
 
 %description
