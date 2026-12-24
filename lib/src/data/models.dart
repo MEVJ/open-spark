@@ -7,7 +7,14 @@ import '../api/model_card.dart';
 
 typedef Json = Map<String, Object?>;
 
-String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+int _lastId = 0;
+
+/// The time, or one more than the last id if the clock hasn't moved on.
+String newId() {
+  final now = DateTime.now().microsecondsSinceEpoch;
+  _lastId = now > _lastId ? now : _lastId + 1;
+  return _lastId.toRadixString(36);
+}
 
 /// A server. Its API key is kept apart, in the phone's secure storage.
 class ProviderConfig {

@@ -591,6 +591,8 @@ class _DictateButton extends StatelessWidget {
               "Offline dictation isn't installed for your language.",
             _ => "Dictation didn't work. Try again.",
           }),
+          duration: const Duration(seconds: 10),
+          persist: false,
           action: error == 'language' && Platform.isAndroid
               ? SnackBarAction(
                   label: 'Download',

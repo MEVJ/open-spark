@@ -64,6 +64,8 @@ class _ChatAppState extends State<ChatApp> {
         SnackBar(
           content: Text(text),
           duration: const Duration(seconds: 10),
+          // Otherwise a banner with a button stays until it is tapped.
+          persist: false,
           action: SnackBarAction(
             label: 'Open',
             onPressed: () {

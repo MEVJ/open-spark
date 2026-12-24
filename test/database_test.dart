@@ -53,6 +53,34 @@ void main() {
     expect((await db.usage()).single.replies, 1);
   });
 
+  test('gives every new item an id of its own', () {
+    expect({for (var i = 0; i < 10000; i++) newId()}, hasLength(10000));
+  });
+
+  test('opens again after an older app has opened it', () async {
+    final folder = await Directory.systemTemp.createTemp('open_spark');
+    addTearDown(() => folder.delete(recursive: true));
+    final path = '${folder.path}/chat.db';
+    for (var version = 1; version < 6; version++) {
+      final newer = await AppDatabase.open(databaseFactoryFfi, path: path);
+      final chat = Chat(id: 'a', title: 'Kept', updatedAt: now, isPinned: true);
+      await newer.putChat(chat);
+      await newer.putMessage('a', 0, Message(isUser: true, text: 'hello'));
+      await newer.close();
+      // The older app only sets the version back.
+      final older = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(version: version, onUpgrade: (_, _, _) {}),
+      );
+      expect(await older.getVersion(), version);
+      await older.close();
+      final again = await AppDatabase.open(databaseFactoryFfi, path: path);
+      expect((await again.chats()).single.isPinned, isTrue);
+      expect((await again.messages('a')).single.text, 'hello');
+      await again.close();
+    }
+  });
+
   test('gives each time of a task to only one run', () async {
     final seven = DateTime(2026, 12, 19, 7);
     expect(await db.claimTask('a', seven), isFalse, reason: 'deleted');
