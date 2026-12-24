@@ -53,6 +53,10 @@ void main() {
     expect((await db.usage()).single.replies, 1);
   });
 
+  test('gives every new item an id of its own', () {
+    expect({for (var i = 0; i < 10000; i++) newId()}, hasLength(10000));
+  });
+
   test('opens again after an older app has opened it', () async {
     final folder = await Directory.systemTemp.createTemp('open_spark');
     addTearDown(() => folder.delete(recursive: true));
