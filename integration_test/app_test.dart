@@ -20,6 +20,7 @@ import 'package:open_spark/src/ui/backup_page.dart';
 import 'package:open_spark/src/ui/cards.dart';
 import 'package:open_spark/src/ui/markdown_view.dart';
 import 'package:open_spark/src/ui/memory_page.dart';
+import 'package:open_spark/src/ui/presets.dart';
 import 'package:open_spark/src/ui/question_card.dart';
 import 'package:open_spark/src/ui/project_page.dart';
 import 'package:open_spark/src/ui/settings_page.dart';
@@ -473,6 +474,27 @@ void main() {
     expect(tester.takeException(), isNull);
     await _hold(tester);
     await _screenshot(tester, 'preset-draft');
+    // A change by the model can be undone on the page, without a banner.
+    final presetFields = find.descendant(
+      of: find.byType(PresetPage),
+      matching: find.byType(EditableText),
+    );
+    expect(find.text('Undo change'), findsNothing);
+    await tester.enterText(presetFields.at(1), 'My writer');
+    await tester.enterText(presetFields.first, 'call it something else');
+    await tester.ensureVisible(find.text('Change preset'));
+    await tester.tap(find.text('Change preset'));
+    await _waitFor(tester, find.text('Undo change'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('Blog writer'), findsOne);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.ensureVisible(find.text('Undo change'));
+    await tester.tap(find.text('Undo change'));
+    await _hold(tester, const Duration(seconds: 1));
+    expect(find.text('My writer'), findsOne);
+    expect(find.text('Undo change'), findsNothing);
+    await tester.enterText(presetFields.at(1), 'Blog writer');
+    expect(tester.takeException(), isNull);
     await tester.tap(find.text('Save'));
     await _hold(tester, const Duration(seconds: 1));
     expect(state.preset?.steps, hasLength(2));
