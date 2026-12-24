@@ -52,6 +52,10 @@ chmod -R u+rwX,go+rX,go-w "$root"
 dpkg-deb --root-owner-group --build "$root" "dist/openspark-$version.deb"
 dpkg-deb --info "dist/openspark-$version.deb"
 
+# For Fedora, tried on one when GitHub builds it.
+bash linux/rpm.sh "$version" "$root" "$libc"
+if [ "${CI:-}" = true ]; then bash linux/try_rpm.sh; fi
+
 # For any distribution, as one file that starts with a double click.
 app=$work/AppDir
 cp -r "$bundle" "$app"

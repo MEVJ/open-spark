@@ -244,6 +244,7 @@ and pick the file for your system:
 | **Android** | `.apk` | Open it on the phone and allow your browser to install apps when asked |
 | **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
 | **Debian 13, Ubuntu 24.04** or later | `.deb` | `sudo apt install ./openspark-<version>.deb` |
+| **Fedora** | `.rpm` | `sudo dnf install ./openspark-<version>.rpm` |
 | **Any Linux** | `.AppImage` | Make it executable and start it. It needs GTK 3 and libsecret |
 | **Other Linux** | `.tar.gz` | Unpack it and start `open_spark`. It needs GTK 3 and libsecret |
 | **iPhone** | `.ipa` | Needs a tool that signs it with your own Apple ID, or [build it yourself](#iphone) |
