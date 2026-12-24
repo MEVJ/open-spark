@@ -10,7 +10,7 @@ server.
 Enter your server's address and start chatting, on Android, iPhone, Windows,
 macOS and Linux. [How to connect a server](#connect-a-server).
 
-**[Website](https://mevj.github.io/open-spark/)** · **[Download](https://github.com/MEVJ/open-spark/releases/latest)**
+**[Website](https://mevj.github.io/open-spark/)** · **[Download](#install)**
 
 | Light | Dark |
 |:---:|:---:|
@@ -226,27 +226,34 @@ private network such as Tailscale.
 
 ## Install
 
-**[Download the latest version](https://github.com/MEVJ/open-spark/releases/latest)**
+<a href="https://get.microsoft.com/installer/download/9pgfbvdh5tfw?referrer=appbadge"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="56" alt="Download from the Microsoft Store"></a>
+<a href="https://snapcraft.io/openspark"><img src="https://snapcraft.io/en/dark/install.svg" height="56" alt="Get it from the Snap Store"></a>
+
+The Microsoft Store and the Snap Store update the app for you. New versions can
+take a few days to arrive in the Microsoft Store.
+
+On Linux you can also run `sudo snap install openspark`. The AUR
+(`openspark-bin`) follows.
+
+For other systems, or Linux without a store,
+**[download the latest version](https://github.com/MEVJ/open-spark/releases/latest)**
 and pick the file for your system:
 
 | System | File ends in | How to install |
 |---|---|---|
 | **Android** | `.apk` | Open it on the phone and allow your browser to install apps when asked |
-| **Windows** | `.exe` | Run it. If Windows warns you, choose **More info → Run anyway** |
 | **macOS** | `.dmg` | Open it and drag the app to Applications. After the first try, allow it in **System Settings → Privacy & Security → Open Anyway** |
 | **Debian 13, Ubuntu 24.04** or later | `.deb` | `sudo apt install ./openspark-<version>.deb` |
 | **Any Linux** | `.AppImage` | Make it executable and start it. It needs GTK 3 and libsecret |
 | **Other Linux** | `.tar.gz` | Unpack it and start `open_spark`. It needs GTK 3 and libsecret |
 | **iPhone** | `.ipa` | Needs a tool that signs it with your own Apple ID, or [build it yourself](#iphone) |
 
-The Windows, Mac and iPhone files are not signed by a registered developer,
-which is why those systems warn you. **Smart App Control** on Windows 11 blocks
-the app completely. There are no automatic updates: install a newer version over
-the old one, and your chats stay.
+The Mac and iPhone files are not signed by a registered developer, which is why
+those systems warn you. Downloaded files don't update themselves: install a newer
+version over the old one, and your chats stay.
 
-On Linux the app is also in the [Snap Store](https://snapcraft.io/openspark),
-which updates it for you: `sudo snap install openspark`. The AUR
-(`openspark-bin`) follows.
+On Windows, the Microsoft Store checks and signs the app, so it also works with
+**Smart App Control** on.
 
 The Android file is signed with the project's own key. Its certificate has the
 SHA-256 fingerprint `9d6957275290dfa3e8efeb7ee6526fcd5cb8628c7a5ec22f870fbbbdd2275128`.
