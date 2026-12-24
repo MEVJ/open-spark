@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +53,15 @@ class _ChatAppState extends State<ChatApp> {
   late final TaskScheduler _scheduler;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _navigator = GlobalKey<NavigatorState>();
+  Brightness? _titleBar;
+
+  /// On Linux the system draws the title bar and has to be told.
+  void _matchTitleBar(Brightness brightness) {
+    if (!Platform.isLinux || brightness == _titleBar) return;
+    _titleBar = brightness;
+    const MethodChannel('open_spark/window')
+        .invokeMethod<void>('setDark', brightness == Brightness.dark);
+  }
 
   @override
   void initState() {
@@ -110,12 +121,16 @@ class _ChatAppState extends State<ChatApp> {
         darkTheme: appTheme(Brightness.dark),
         themeMode: AppScope.of(context).themeMode,
         // For screens without an app bar, which otherwise sets this.
-        builder: (context, child) => AnnotatedRegion(
-          value: Theme.of(context).brightness == Brightness.light
-              ? SystemUiOverlayStyle.dark
-              : SystemUiOverlayStyle.light,
-          child: LockGate(child: child!),
-        ),
+        builder: (context, child) {
+          final brightness = Theme.of(context).brightness;
+          _matchTitleBar(brightness);
+          return AnnotatedRegion(
+            value: brightness == Brightness.light
+                ? SystemUiOverlayStyle.dark
+                : SystemUiOverlayStyle.light,
+            child: LockGate(child: child!),
+          );
+        },
         home: Builder(
           builder: (context) => AppScope.of(context).providers.isEmpty
               ? const OnboardingPage()
