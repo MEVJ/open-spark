@@ -178,6 +178,9 @@ class _PresetPageState extends State<PresetPage> {
   /// A new preset starts with only the wish, to keep the first look simple.
   late bool _showFields = widget.preset != null;
   CancelToken? _writing;
+
+  /// The preset before each change by the model, for the undo button.
+  final _undo = <Preset>[];
   String? _wishError;
   String? _nameError;
 
@@ -232,7 +235,6 @@ class _PresetPageState extends State<PresetPage> {
       return;
     }
     FocusScope.of(context).unfocus();
-    final messenger = ScaffoldMessenger.of(context);
     final before = _preset();
     final hadText = before.instructions.isNotEmpty || before.steps.isNotEmpty;
     final cancel = CancelToken();
@@ -248,19 +250,7 @@ class _PresetPageState extends State<PresetPage> {
       if (!mounted || cancel.isCancelled) return;
       _fill(preset);
       _wish.clear();
-      if (hadText) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text('Preset changed'),
-            action: SnackBarAction(
-              label: 'Undo',
-              onPressed: () {
-                if (mounted) _fill(before);
-              },
-            ),
-          ),
-        );
-      }
+      if (hadText) setState(() => _undo.add(before));
     } on ApiException catch (e) {
       if (mounted && !cancel.isCancelled) {
         setState(() => _wishError = e.message);
@@ -330,6 +320,14 @@ class _PresetPageState extends State<PresetPage> {
                   : 'Write preset',
             ),
           ),
+          if (_undo.isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: writing == null
+                  ? () => _fill(_undo.removeLast())
+                  : null,
+              icon: const Icon(Icons.undo_rounded, size: 20),
+              label: const Text('Undo change'),
+            ),
           if (!_showFields) ...[
             Text(
               model == null
