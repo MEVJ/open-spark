@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -128,6 +129,18 @@ void main() {
     await _hold(tester);
 
     final state = tester.widget<ChatApp>(find.byType(ChatApp)).state;
+    // The title bar on Linux follows the app.
+    if (Platform.isLinux) {
+      for (final mode in [ThemeMode.dark, ThemeMode.light, ThemeMode.dark]) {
+        state.setThemeMode(mode);
+        await _hold(tester, const Duration(seconds: 1));
+        final isDark = _gtkIsDark();
+        debugPrint('Title bar for ${mode.name}: dark = $isDark');
+        expect(isDark, mode == ThemeMode.dark, reason: mode.name);
+      }
+      state.setThemeMode(ThemeMode.system);
+      await _hold(tester, const Duration(seconds: 1));
+    }
     state.newChat();
     await _waitFor(tester, find.text('What are you working on?'));
     final photo = await readAttachment(
@@ -893,6 +906,40 @@ Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   }
   // Let page and keyboard animations finish.
   await _hold(tester, const Duration(seconds: 1));
+}
+
+/// Whether GTK draws this app's title bar dark. Linux only.
+bool _gtkIsDark() {
+  final gtk = DynamicLibrary.process();
+  final allocate = gtk
+      .lookupFunction<
+        Pointer<Uint8> Function(UintPtr),
+        Pointer<Uint8> Function(int)
+      >('g_malloc0');
+  final settings = gtk
+      .lookupFunction<Pointer<Void> Function(), Pointer<Void> Function()>(
+        'gtk_settings_get_default',
+      );
+  final read = gtk
+      .lookupFunction<
+        Void Function(
+          Pointer<Void>,
+          Pointer<Uint8>,
+          VarArgs<(Pointer<Int32>, Pointer<Void>)>,
+        ),
+        void Function(
+          Pointer<Void>,
+          Pointer<Uint8>,
+          Pointer<Int32>,
+          Pointer<Void>,
+        )
+      >('g_object_get');
+  final name = ascii.encode('gtk-application-prefer-dark-theme');
+  final property = allocate(name.length + 1);
+  property.asTypedList(name.length).setAll(0, name);
+  final value = allocate(4).cast<Int32>();
+  read(settings(), property, value, nullptr);
+  return value.value != 0;
 }
 
 /// Keeps the screen still, also long enough for a screenshot.
