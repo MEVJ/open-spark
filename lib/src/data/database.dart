@@ -38,37 +38,50 @@ class AppDatabase {
           await batch.commit(noResult: true);
         },
         onUpgrade: (db, from, _) async {
-          if (from < 2) await db.execute(_attachments);
+          if (from < 2) await _addTable(db, _attachments);
           if (from < 3) {
-            await db.execute(
-              'ALTER TABLE chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
-            );
+            await _addColumn(db, 'chats', 'pinned INTEGER NOT NULL DEFAULT 0');
           }
           if (from < 4) {
-            await db.execute('ALTER TABLE messages ADD COLUMN step TEXT');
-            await db.execute('ALTER TABLE chats ADD COLUMN project_id TEXT');
-            await db.execute(_projects);
-            await db.execute(_projectFiles);
+            await _addColumn(db, 'messages', 'step TEXT');
+            await _addColumn(db, 'chats', 'project_id TEXT');
+            await _addTable(db, _projects);
+            await _addTable(db, _projectFiles);
           }
           if (from < 5) {
-            await db.execute(
-              'ALTER TABLE messages ADD COLUMN context_tokens INTEGER',
-            );
-            await db.execute('ALTER TABLE chats ADD COLUMN summary TEXT');
-            await db.execute(
-              'ALTER TABLE chats ADD COLUMN summarized INTEGER NOT NULL '
-              'DEFAULT 0',
+            await _addColumn(db, 'messages', 'context_tokens INTEGER');
+            await _addColumn(db, 'chats', 'summary TEXT');
+            await _addColumn(
+              db,
+              'chats',
+              'summarized INTEGER NOT NULL DEFAULT 0',
             );
           }
           if (from < 6) {
-            await db.execute(
-              'ALTER TABLE chats ADD COLUMN memory INTEGER NOT NULL DEFAULT 1',
-            );
+            await _addColumn(db, 'chats', 'memory INTEGER NOT NULL DEFAULT 1');
           }
         },
       ),
     );
     return AppDatabase._(db, factory);
+  }
+
+  // An older app that opens a newer database sets its version back but leaves
+  // its tables as they are, so an upgrade may find its work already done.
+  static Future<void> _addTable(DatabaseExecutor db, String create) =>
+      db.execute(
+        create.replaceFirst('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'),
+      );
+
+  static Future<void> _addColumn(
+    DatabaseExecutor db,
+    String table,
+    String column,
+  ) async {
+    final name = column.split(' ').first;
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((c) => c['name'] == name)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $column');
   }
 
   /// One row per image, as Android can't read rows over 2 MB.
